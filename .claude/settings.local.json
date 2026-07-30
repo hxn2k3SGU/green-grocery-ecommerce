@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install *)",
+      "Bash(curl -G https://start.spring.io/starter.zip -d type=maven-project -d language=java -d baseDir=backend -d groupId=com.taphoa -d artifactId=shop -d name=shop -d packageName=com.taphoa.shop -d javaVersion=21 -d dependencies=web,data-jpa,validation,security,postgresql,flyway,lombok -o backend.zip -w 'HTTP %{http_code}\\\\n')"
+    ]
+  }
+}
