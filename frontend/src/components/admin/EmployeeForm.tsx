@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useSession } from "next-auth/react";
 import FormField from "@/components/ui/FormField";
 import Button from "@/components/ui/Button";
@@ -34,9 +34,9 @@ export default function EmployeeForm({ employee }: { employee?: Employee }) {
   const isEditing = Boolean(employee);
 
   const {
+    control,
     register,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<EmployeeFormValues>({
     defaultValues: {
@@ -53,7 +53,7 @@ export default function EmployeeForm({ employee }: { employee?: Employee }) {
     },
   });
 
-  const role = watch("role");
+  const role = useWatch({ control, name: "role" });
 
   async function onSubmit(values: EmployeeFormValues) {
     setFormError(null);

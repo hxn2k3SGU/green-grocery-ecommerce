@@ -24,6 +24,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
+    private final AuthSessionService authSessionService;
 
     @Override
     protected void doFilterInternal(
@@ -49,6 +50,11 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             if (userDetails instanceof UserPrincipal principal
                     && !jwtService.matchesPasswordVersion(
                             jwtService.parseClaims(token), principal.getPasswordChangedAt())) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+            if (userDetails instanceof UserPrincipal principal
+                    && !authSessionService.isActive(jwtService.extractSessionId(token), principal.getId())) {
                 filterChain.doFilter(request, response);
                 return;
             }

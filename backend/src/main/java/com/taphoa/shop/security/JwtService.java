@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.Date;
+import java.util.UUID;
 
 @Service
 @Slf4j
@@ -70,6 +71,7 @@ public class JwtService {
         Date now = new Date();
         Date expiry = new Date(now.getTime() + expirationMs);
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(email)
                 .claim("userId", userId)
                 .claim("role", role)
@@ -90,6 +92,12 @@ public class JwtService {
 
     public String extractEmail(String token) {
         return parseClaims(token).getSubject();
+    }
+
+    public String extractSessionId(String token) { return parseClaims(token).getId(); }
+
+    public OffsetDateTime extractExpiration(String token) {
+        return parseClaims(token).getExpiration().toInstant().atOffset(java.time.ZoneOffset.UTC);
     }
 
     public boolean isValid(String token) {

@@ -18,6 +18,7 @@ public record InventoryItemResponse(
         String unit,
         String categoryName,
         Integer stockQuantity,
+        Integer minStockQuantity,
         BigDecimal price,
         BigDecimal salePrice,
         BigDecimal costPrice,
@@ -39,19 +40,21 @@ public record InventoryItemResponse(
                 product.getUnit(),
                 product.getCategory() != null ? product.getCategory().getName() : null,
                 stock,
+                product.getMinStockQuantity(),
                 product.getPrice(),
                 product.getSalePrice(),
                 includeCost ? cost : null,
                 includeCost ? cost.multiply(BigDecimal.valueOf(stock)) : null,
-                stockLevelOf(stock),
+                stockLevelOf(stock, product.getMinStockQuantity()),
                 product.getIsActive()
         );
     }
 
-    private static String stockLevelOf(int stock) {
+    private static String stockLevelOf(int stock, Integer configuredThreshold) {
         if (stock <= 0) {
             return "OUT_OF_STOCK";
         }
-        return stock <= LOW_STOCK_THRESHOLD ? "LOW" : "OK";
+        int threshold = configuredThreshold == null ? LOW_STOCK_THRESHOLD : configuredThreshold;
+        return stock <= threshold ? "LOW" : "OK";
     }
 }

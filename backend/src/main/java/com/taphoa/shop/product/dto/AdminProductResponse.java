@@ -35,7 +35,9 @@ public record AdminProductResponse(
         Boolean isActive,
         Long categoryId,
         String categoryName,
-        String categorySlug
+        String categorySlug,
+        BigDecimal ratingAverage,
+        Integer reviewCount
 ) {
     public static AdminProductResponse from(Product product) {
         BigDecimal cost = product.getCostPrice() == null ? BigDecimal.ZERO : product.getCostPrice();
@@ -62,7 +64,9 @@ public record AdminProductResponse(
                 product.getIsActive(),
                 product.getCategory().getId(),
                 product.getCategory().getName(),
-                product.getCategory().getSlug()
+                product.getCategory().getSlug(),
+                product.getRatingAverage(),
+                product.getReviewCount()
         );
     }
 }

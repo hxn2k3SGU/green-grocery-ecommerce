@@ -23,3 +23,27 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
+
+# Reports and generated documents
+docs/
+*.doc
+*.docx
+*.pdf
+
+# AI agent/editor configuration (keep local only)
+AGENTS.md
+**/AGENTS.md
+CLAUDE.md
+**/CLAUDE.md
+.agents/
+**/.agents/
+.codex/
+**/.codex/
+.claude/
+**/.claude/
+.cursor/
+**/.cursor/
+.windsurf/
+**/.windsurf/
+.aider*
+.github/copilot-instructions.md

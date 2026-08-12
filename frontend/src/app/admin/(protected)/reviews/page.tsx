@@ -1,0 +1,5 @@
+import { auth } from "@/auth";
+import { getAdminReviews } from "@/lib/backoffice";
+import { formatDate } from "@/lib/utils";
+import { ReviewVisibilityButton } from "@/components/admin/ReviewVisibilityButton";
+export default async function AdminReviewsPage(){const session=await auth();if(!session?.accessToken)return null;const result=await getAdminReviews(session.accessToken);return <div><h1 className="text-xl font-bold">Kiểm duyệt đánh giá</h1><p className="mb-5 mt-1 text-sm text-navy-500">Ẩn nội dung vi phạm mà không xóa lịch sử đánh giá.</p><div className="space-y-3">{result.items.map(r=><article key={r.id} className={`rounded-xl border bg-white p-4 ${r.visible?"":"opacity-60"}`}><div className="flex justify-between"><div><strong>{r.userName}</strong><span className="ml-2 text-amber-500">{"★".repeat(r.rating)}</span><p className="text-xs text-navy-500">Sản phẩm #{r.productId} · {formatDate(r.createdAt)}</p></div><ReviewVisibilityButton token={session.accessToken} id={r.id} visible={r.visible}/></div>{r.title&&<h2 className="mt-2 font-medium">{r.title}</h2>}{r.comment&&<p className="text-sm text-navy-600">{r.comment}</p>}</article>)}</div></div>}

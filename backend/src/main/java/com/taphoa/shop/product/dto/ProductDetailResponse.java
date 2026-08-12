@@ -21,7 +21,9 @@ public record ProductDetailResponse(
         Boolean isActive,
         Long categoryId,
         String categoryName,
-        String categorySlug
+        String categorySlug,
+        BigDecimal ratingAverage,
+        Integer reviewCount
 ) {
     public static ProductDetailResponse from(Product product) {
         return new ProductDetailResponse(
@@ -43,7 +45,9 @@ public record ProductDetailResponse(
                 product.getIsActive(),
                 product.getCategory().getId(),
                 product.getCategory().getName(),
-                product.getCategory().getSlug()
+                product.getCategory().getSlug(),
+                product.getRatingAverage(),
+                product.getReviewCount()
         );
     }
 }

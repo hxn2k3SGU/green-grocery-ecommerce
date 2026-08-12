@@ -3,10 +3,13 @@ import { notFound } from "next/navigation";
 import { CheckCircle2 } from "lucide-react";
 import { auth } from "@/auth";
 import { ApiError } from "@/lib/api";
-import { getMyOrderById } from "@/lib/orders";
+import { getMyOrderById, getMyReturns, getMyShipment, getMyInvoice } from "@/lib/orders";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/order/OrderStatusBadge";
+import CancelOrderButton from "@/components/order/CancelOrderButton";
 import type { SearchParams } from "@/lib/queryString";
+import { ReturnRequestForm } from "@/components/order/ReturnRequestForm";
+import { InvoicePrintButton } from "@/components/order/InvoicePrintButton";
 
 interface OrderDetailPageProps {
   params: Promise<{ id: string }>;
@@ -28,6 +31,11 @@ export default async function OrderDetailPage({ params, searchParams }: OrderDet
     }
     throw error;
   });
+  const [returns, shipment, invoice] = await Promise.all([
+    getMyReturns(id, session.accessToken),
+    getMyShipment(id, session.accessToken).catch(() => null),
+    getMyInvoice(id, session.accessToken).catch(() => null),
+  ]);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
@@ -102,6 +110,17 @@ export default async function OrderDetailPage({ params, searchParams }: OrderDet
           </p>
         </div>
       </div>
+
+      {order.status === "CANCELLED" && order.cancellationReason && (
+        <div className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          Lý do hủy: {order.cancellationReason}
+        </div>
+      )}
+      <CancelOrderButton order={order} />
+      {order.status === "COMPLETED" && <ReturnRequestForm order={order} token={session.accessToken} />}
+      {returns.length > 0 && <div className="mt-4 rounded-xl border p-4"><h2 className="font-semibold">Yêu cầu đổi trả</h2>{returns.map(r => <p key={r.id} className="mt-2 text-sm">{r.returnCode} · {r.status} · {formatCurrency(r.refundAmount)}</p>)}</div>}
+      {shipment && <div className="mt-4 rounded-xl border p-4"><h2 className="font-semibold">Theo dõi vận chuyển</h2><p className="mt-1 text-sm">{shipment.carrier} · {shipment.trackingCode ?? "Chưa có mã vận đơn"}</p><p className="text-sm text-navy-600">Trạng thái: {shipment.status}</p></div>}
+      {invoice && <div className="mt-4 flex items-center justify-between rounded-xl border p-4"><div><h2 className="font-semibold">Hóa đơn {invoice.invoiceNumber}</h2><p className="text-sm text-navy-500">Phát hành {formatDate(invoice.issuedAt)}</p></div><InvoicePrintButton orderId={order.id} token={session.accessToken} /></div>}
 
       <Link href="/orders" className="mt-6 inline-block text-sm font-medium text-navy-600 hover:text-navy-900">
         &larr; Quay lại danh sách đơn hàng

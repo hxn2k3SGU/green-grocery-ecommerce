@@ -1,7 +1,9 @@
 package com.taphoa.shop.product;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +13,14 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpecificationExecutor<Product> {
+    /**
+     * Khóa các dòng sản phẩm trong suốt transaction đang gọi.
+     * ORDER BY giúp các giao dịch khóa nhiều sản phẩm theo cùng một thứ tự.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM Product p WHERE p.id IN :ids ORDER BY p.id")
+    List<Product> findAllByIdForUpdate(@Param("ids") List<Long> ids);
+
     Optional<Product> findBySlugAndIsActiveTrue(String slug);
 
     Optional<Product> findBySlug(String slug);
@@ -42,13 +52,12 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     /** Chỉ những sản phẩm sắp hết hoặc đã hết hàng. */
     @Query("""
             SELECT p FROM Product p
-             WHERE p.stockQuantity <= :threshold
+             WHERE p.stockQuantity <= p.minStockQuantity
                AND (LOWER(p.name) LIKE LOWER(CONCAT('%', :keyword, '%'))
                     OR LOWER(COALESCE(p.sku, '')) LIKE LOWER(CONCAT('%', :keyword, '%')))
             """)
     Page<Product> findLowStock(
             @Param("keyword") String keyword,
-            @Param("threshold") int threshold,
             Pageable pageable
     );
 

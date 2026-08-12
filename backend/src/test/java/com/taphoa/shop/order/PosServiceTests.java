@@ -37,12 +37,13 @@ class PosServiceTests {
 
     @BeforeEach
     void setUp() {
-        posService = new PosService(orderRepository, productRepository, userRepository, orderService, vnpayService);
+        posService = new PosService(orderRepository, productRepository, userRepository, orderService, vnpayService,
+                org.mockito.Mockito.mock(com.taphoa.shop.inventory.InventoryMovementService.class));
         when(userRepository.findById(7L)).thenReturn(Optional.of(
                 User.builder().id(7L).fullName("Nhân viên").email("staff@example.com").build()
         ));
         when(orderService.generateUniqueOrderCode()).thenReturn("DH20260727000001");
-        when(productRepository.findById(11L)).thenReturn(Optional.of(
+        when(productRepository.findAllByIdForUpdate(List.of(11L))).thenReturn(List.of(
                 Product.builder()
                         .id(11L)
                         .name("Sản phẩm")

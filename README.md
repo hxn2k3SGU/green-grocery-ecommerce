@@ -9,8 +9,11 @@ INTERN1/
 ├── frontend/          Next.js 16 + TypeScript + Tailwind CSS v4
 ├── backend/            Spring Boot 3.4 (Java 21) REST API
 ├── docker-compose.yml  PostgreSQL (+ pgAdmin tùy chọn)
+├── ARCHITECTURE.md      Quy ước phân lớp và phụ thuộc giữa các tầng
 └── README.md
 ```
+
+Chi tiết cách tổ chức backend, frontend và database xem tại [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Yêu cầu môi trường
 

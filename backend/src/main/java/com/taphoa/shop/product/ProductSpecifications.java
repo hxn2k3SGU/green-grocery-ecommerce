@@ -42,7 +42,14 @@ public final class ProductSpecifications {
             if (keyword == null || keyword.isBlank()) {
                 return cb.conjunction();
             }
-            return cb.like(cb.lower(root.get("name")), "%" + keyword.toLowerCase() + "%");
+            String pattern = "%" + keyword.trim().toLowerCase() + "%";
+            Join<Product, Category> category = root.join("category");
+            return cb.or(
+                    cb.like(cb.lower(root.get("name")), pattern),
+                    cb.like(cb.lower(cb.coalesce(root.get("sku"), "")), pattern),
+                    cb.like(cb.lower(cb.coalesce(root.get("description"), "")), pattern),
+                    cb.like(cb.lower(category.get("name")), pattern)
+            );
         };
     }
 

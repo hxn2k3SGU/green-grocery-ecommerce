@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { auth } from "@/auth";
-import { getAdminOrderById } from "@/lib/admin";
+import { getAdminOrderById, getOrderPayments, getOrderStatusHistory, getOrderRefunds, getAdminShipment } from "@/lib/admin";
 import { ApiError } from "@/lib/api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { OrderStatusBadge, PaymentStatusBadge } from "@/components/order/OrderStatusBadge";
 import OrderStatusUpdater from "@/components/admin/OrderStatusUpdater";
+import { OrderOperations } from "@/components/admin/OrderOperations";
 
 export const metadata: Metadata = { title: "Chi tiết đơn hàng" };
 
@@ -22,6 +23,14 @@ export default async function AdminOrderDetailPage({ params }: AdminOrderDetailP
     if (error instanceof ApiError && error.status === 404) notFound();
     throw error;
   });
+  const payments = order.paymentMethod === "VNPAY"
+    ? await getOrderPayments(id, session.accessToken)
+    : [];
+  const history = await getOrderStatusHistory(id, session.accessToken);
+  const [refunds, shipment] = await Promise.all([
+    order.paymentMethod === "VNPAY" ? getOrderRefunds(id, session.accessToken) : Promise.resolve([]),
+    order.channel === "ONLINE" ? getAdminShipment(id, session.accessToken).catch(() => null) : Promise.resolve(null),
+  ]);
 
   return (
     <div className="max-w-3xl">
@@ -94,8 +103,46 @@ export default async function AdminOrderDetailPage({ params }: AdminOrderDetailP
                 ? "Tiền mặt tại quầy"
                 : "Thanh toán khi nhận hàng (COD)"}
           </p>
+          {payments.length > 0 && (
+            <div className="mt-3 space-y-3 border-t border-navy-100 pt-3">
+              {payments.map((payment) => (
+                <div key={payment.id} className="text-xs text-navy-600">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-medium text-navy-900">
+                      {payment.gatewayTransactionNo ?? "Không có mã giao dịch"}
+                    </span>
+                    <span className={payment.status === "SUCCESS" ? "font-semibold text-green-700" : "font-semibold text-red-600"}>
+                      {payment.status === "SUCCESS" ? "Thành công" : "Thất bại"}
+                    </span>
+                  </div>
+                  <p>{payment.bankCode ?? "Không rõ ngân hàng"} · {formatCurrency(payment.amount)}</p>
+                  <p>{formatDate(payment.paidAt ?? payment.receivedAt)} · callback {payment.callbackCount} lần</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
+
+      <div className="mt-6 rounded-xl border border-navy-100 bg-white p-5">
+        <h2 className="mb-4 text-sm font-semibold text-navy-900">Lịch sử trạng thái</h2>
+        <div className="space-y-4">
+          {history.map((entry) => (
+            <div key={entry.id} className="relative border-l-2 border-navy-100 pl-4 text-sm">
+              <span className="absolute -left-[5px] top-1 h-2 w-2 rounded-full bg-gold-500" />
+              <p className="font-medium text-navy-900">
+                {entry.fromStatus ? `${entry.fromStatus} → ${entry.toStatus}` : entry.toStatus}
+              </p>
+              <p className="text-xs text-navy-500">
+                {formatDate(entry.createdAt)} · {entry.actorName ?? entry.source}
+              </p>
+              {entry.note && <p className="mt-1 text-xs text-navy-600">{entry.note}</p>}
+            </div>
+          ))}
+        </div>
+      </div>
+      <OrderOperations order={order} token={session.accessToken} role={session.user.role}
+        shipment={shipment} refunds={refunds} />
     </div>
   );
 }

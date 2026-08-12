@@ -14,6 +14,13 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.TreeMap;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
 
 @Service
 public class VnpayService {
@@ -26,6 +33,9 @@ public class VnpayService {
     private final String payUrl;
     private final String returnUrl;
     private final String posReturnUrl;
+
+    @Value("${app.vnpay.refund-url:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}")
+    private String refundUrl;
 
     public VnpayService(
             @Value("${app.vnpay.tmn-code}") String tmnCode,
@@ -96,6 +106,61 @@ public class VnpayService {
         String computedHash = hmacSHA512(hashSecret, query);
         return computedHash.equalsIgnoreCase(receivedHash);
     }
+
+    public RefundGatewayResult refund(Order order, PaymentTransaction payment, java.math.BigDecimal refundAmount, String requestId,
+                                      String ipAddress, String createdBy) {
+        requireConfigured();
+        if (isBlank(refundUrl)) throw new BadRequestException("Chưa cấu hình API hoàn tiền VNPay");
+        OffsetDateTime now = OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        String amount = refundAmount.multiply(java.math.BigDecimal.valueOf(100))
+                .setScale(0, java.math.RoundingMode.HALF_UP).toString();
+        String transactionType = refundAmount.compareTo(order.getTotal()) >= 0 ? "02" : "03";
+        String transactionDate = payment.getPaidAt() == null
+                ? order.getCreatedAt().format(DATE_FORMAT) : payment.getPaidAt().format(DATE_FORMAT);
+        String orderInfo = "Hoan tien don hang " + order.getOrderCode();
+        String transactionNo = payment.getGatewayTransactionNo();
+        String createDate = now.format(DATE_FORMAT);
+        String hashData = String.join("|", requestId, "2.1.0", "refund", tmnCode, transactionType,
+                order.getOrderCode(), amount, transactionNo, transactionDate, createdBy, createDate,
+                ipAddress, orderInfo);
+
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("vnp_RequestId", requestId);
+        body.put("vnp_Version", "2.1.0");
+        body.put("vnp_Command", "refund");
+        body.put("vnp_TmnCode", tmnCode);
+        body.put("vnp_TransactionType", transactionType);
+        body.put("vnp_TxnRef", order.getOrderCode());
+        body.put("vnp_Amount", amount);
+        body.put("vnp_TransactionNo", transactionNo);
+        body.put("vnp_TransactionDate", transactionDate);
+        body.put("vnp_CreateBy", createdBy);
+        body.put("vnp_CreateDate", createDate);
+        body.put("vnp_IpAddr", ipAddress);
+        body.put("vnp_OrderInfo", orderInfo);
+        body.put("vnp_SecureHash", hmacSHA512(hashSecret, hashData));
+        try {
+            String json = new ObjectMapper().writeValueAsString(body);
+            HttpRequest request = HttpRequest.newBuilder(URI.create(refundUrl))
+                    .header("Content-Type", "application/json")
+                    .timeout(java.time.Duration.ofSeconds(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(json)).build();
+            HttpResponse<String> response = HttpClient.newHttpClient()
+                    .send(request, HttpResponse.BodyHandlers.ofString());
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = new ObjectMapper().readValue(response.body(), Map.class);
+            String code = String.valueOf(result.getOrDefault("vnp_ResponseCode", "99"));
+            String message = String.valueOf(result.getOrDefault("vnp_Message", "VNPay không trả về thông báo"));
+            return new RefundGatewayResult("00".equals(code), code, message);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new BadRequestException("Yêu cầu hoàn tiền VNPay bị gián đoạn");
+        } catch (Exception ex) {
+            throw new BadRequestException("Không thể kết nối API hoàn tiền VNPay: " + ex.getMessage());
+        }
+    }
+
+    public record RefundGatewayResult(boolean success, String responseCode, String message) {}
 
     private String buildEncodedQuery(TreeMap<String, String> params) {
         StringBuilder sb = new StringBuilder();

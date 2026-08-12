@@ -26,12 +26,14 @@ class OrderCreationAuthorizationTests {
     @Mock private ProductRepository productRepository;
     @Mock private UserRepository userRepository;
     @Mock private CouponService couponService;
+    @Mock private OrderStatusHistoryRepository statusHistoryRepository;
 
     private OrderService orderService;
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderService(orderRepository, productRepository, userRepository, couponService);
+        orderService = new OrderService(orderRepository, productRepository, userRepository, couponService,
+                statusHistoryRepository, org.mockito.Mockito.mock(com.taphoa.shop.inventory.InventoryMovementService.class));
     }
 
     @ParameterizedTest

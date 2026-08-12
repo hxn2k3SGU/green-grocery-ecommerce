@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AlertTriangle, Boxes, PackageX, Wallet } from "lucide-react";
 import { auth } from "@/auth";
-import { getInventory, getInventorySummary } from "@/lib/backoffice";
+import { getInventory, getInventorySummary, getStocktakes } from "@/lib/backoffice";
 import { formatCurrency } from "@/lib/utils";
 import type { InventoryItem } from "@/types";
+import { InventoryActions } from "@/components/admin/InventoryActions";
+import { StocktakePanel } from "@/components/admin/StocktakePanel";
 
 export const metadata: Metadata = { title: "Tồn kho" };
 
@@ -37,6 +39,7 @@ export default async function InventoryPage({
     getInventory(session.accessToken, { keyword, lowStockOnly, size: 200 }),
     getInventorySummary(session.accessToken),
   ]);
+  const stocktakes = isManager ? await getStocktakes(session.accessToken) : null;
 
   return (
     <div>
@@ -152,6 +155,12 @@ export default async function InventoryPage({
                       </td>
                     )}
                     <td className="px-4 py-3">
+                      {isManager && (
+                        <div className="mb-2">
+                          <InventoryActions token={session.accessToken} productId={item.id}
+                            stockQuantity={item.stockQuantity} minStockQuantity={item.minStockQuantity} />
+                        </div>
+                      )}
                       <span className={`rounded-full px-2 py-1 text-xs font-medium ${level.className}`}>
                         {level.label}
                       </span>
@@ -167,6 +176,9 @@ export default async function InventoryPage({
             </tbody>
           </table>
         </div>
+      )}
+      {isManager && stocktakes && (
+        <StocktakePanel token={session.accessToken} products={result.items} stocktakes={stocktakes.items} />
       )}
     </div>
   );

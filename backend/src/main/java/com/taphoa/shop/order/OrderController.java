@@ -3,6 +3,7 @@ package com.taphoa.shop.order;
 import com.taphoa.shop.common.PageResponse;
 import com.taphoa.shop.order.dto.CreateOrderRequest;
 import com.taphoa.shop.order.dto.OrderResponse;
+import com.taphoa.shop.order.dto.CancelOrderRequest;
 import com.taphoa.shop.security.UserPrincipal;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -40,5 +41,14 @@ public class OrderController {
     @GetMapping("/{id}")
     public OrderResponse findById(@AuthenticationPrincipal UserPrincipal principal, @PathVariable Long id) {
         return orderService.findByIdForUser(id, principal.getId());
+    }
+
+    @PatchMapping("/{id}/cancel")
+    public OrderResponse cancel(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable Long id,
+            @Valid @RequestBody CancelOrderRequest request
+    ) {
+        return orderService.cancelForCustomer(id, principal.getId(), request.reason());
     }
 }

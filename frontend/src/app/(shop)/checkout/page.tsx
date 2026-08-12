@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
 import { Banknote, Landmark } from "lucide-react";
@@ -33,9 +33,9 @@ export default function CheckoutPage() {
   const [coupon, setCoupon] = useState<ValidatedCoupon | null>(null);
 
   const {
+    control,
     register,
     handleSubmit,
-    watch,
     setValue,
     formState: { errors, isSubmitting },
   } = useForm<CheckoutFormValues>({
@@ -55,7 +55,7 @@ export default function CheckoutPage() {
     }
   }, [mounted, items.length, orderPlaced, router]);
 
-  const paymentMethod = watch("paymentMethod");
+  const paymentMethod = useWatch({ control, name: "paymentMethod" });
 
   async function onSubmit(values: CheckoutFormValues) {
     if (isBackOffice(session?.user.role)) {
@@ -81,7 +81,7 @@ export default function CheckoutPage() {
       if (values.paymentMethod === "VNPAY") {
         const { paymentUrl } = await createVnpayPaymentUrl(order.id, session.accessToken);
         clearCart();
-        window.location.href = paymentUrl;
+        window.location.assign(paymentUrl);
         return;
       }
 
@@ -222,6 +222,7 @@ export default function CheckoutPage() {
             <p className="mb-2 text-sm font-semibold text-navy-900">Mã khuyến mãi</p>
             <CouponInput
               subtotal={subtotal}
+              items={items.map(({ productId, quantity }) => ({ productId, quantity }))}
               accessToken={session?.accessToken}
               applied={coupon}
               onApplied={setCoupon}

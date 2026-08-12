@@ -10,6 +10,7 @@ import OrderStatusUpdater from "@/components/admin/OrderStatusUpdater";
 import Button from "@/components/ui/Button";
 import type { OrderChannel, OrderStatus } from "@/types";
 import type { SearchParams } from "@/lib/queryString";
+import { ExportOrdersButton } from "@/components/admin/ExportOrdersButton";
 
 export const metadata: Metadata = { title: "Quản lý đơn hàng" };
 
@@ -76,6 +77,7 @@ export default async function AdminOrdersPage({ searchParams }: AdminOrdersPageP
             </Button>
           </Link>
         )}
+        {session.user.role === "MANAGER" && <ExportOrdersButton token={session.accessToken} />}
       </div>
 
       <div className="mb-3 flex flex-wrap gap-2">

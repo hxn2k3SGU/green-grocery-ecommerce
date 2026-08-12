@@ -147,6 +147,11 @@ export const config = {
      * - favicon.ico, robots.txt, sitemap.xml : file metadata
      * - mọi file có phần mở rộng (.png, .svg, .css, .js, .woff2 ...)
      */
-    "/((?!api|_next/static|_next/image|uploads|favicon.ico|robots.txt|sitemap.xml|.*\\.[\\w]+$).*)",
+    "/admin/:path*",
+    "/cart/:path*",
+    "/checkout/:path*",
+    "/orders/:path*",
+    "/account/:path*",
+    "/change-password/:path*",
   ],
 };

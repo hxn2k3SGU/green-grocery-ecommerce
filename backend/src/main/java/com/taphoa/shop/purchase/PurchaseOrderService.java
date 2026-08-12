@@ -5,6 +5,8 @@ import com.taphoa.shop.common.exception.BadRequestException;
 import com.taphoa.shop.common.exception.ResourceNotFoundException;
 import com.taphoa.shop.product.Product;
 import com.taphoa.shop.product.ProductRepository;
+import com.taphoa.shop.inventory.InventoryMovementService;
+import com.taphoa.shop.inventory.InventoryMovementType;
 import com.taphoa.shop.purchase.dto.PurchaseOrderItemRequest;
 import com.taphoa.shop.purchase.dto.PurchaseOrderRequest;
 import com.taphoa.shop.purchase.dto.PurchaseOrderResponse;
@@ -23,6 +25,9 @@ import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -34,6 +39,7 @@ public class PurchaseOrderService {
     private final ProductRepository productRepository;
     private final SupplierService supplierService;
     private final UserRepository userRepository;
+    private final InventoryMovementService inventoryMovementService;
 
     @Transactional(readOnly = true)
     public PageResponse<PurchaseOrderResponse> findAll(PurchaseStatus status, int page, int size) {
@@ -88,13 +94,29 @@ public class PurchaseOrderService {
      */
     @Transactional
     public PurchaseOrderResponse receive(Long id) {
-        PurchaseOrder purchaseOrder = getOrThrow(id);
+        PurchaseOrder purchaseOrder = purchaseOrderRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy phiếu nhập"));
         requireDraft(purchaseOrder, "nhận hàng cho");
 
+        java.util.List<Long> productIds = purchaseOrder.getItems().stream()
+                .map(item -> item.getProduct().getId())
+                .distinct()
+                .sorted()
+                .toList();
+        Map<Long, Product> lockedProducts = productRepository.findAllByIdForUpdate(productIds).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+
         for (PurchaseOrderItem item : purchaseOrder.getItems()) {
-            Product product = item.getProduct();
+            Product product = lockedProducts.get(item.getProduct().getId());
+            if (product == null) {
+                throw new ResourceNotFoundException("Không tìm thấy sản phẩm: " + item.getProduct().getId());
+            }
+            int stockBefore = product.getStockQuantity() == null ? 0 : product.getStockQuantity();
             applyStockAndCost(product, item.getQuantity(), item.getUnitCost());
             productRepository.save(product);
+            inventoryMovementService.record(product, InventoryMovementType.PURCHASE,
+                    stockBefore, product.getStockQuantity(), "PURCHASE_ORDER", purchaseOrder.getCode(),
+                    purchaseOrder.getCreatedBy(), "Nhập hàng theo phiếu " + purchaseOrder.getCode());
         }
 
         purchaseOrder.setStatus(PurchaseStatus.RECEIVED);

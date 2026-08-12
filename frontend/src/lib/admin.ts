@@ -1,5 +1,5 @@
 import { apiFetch, buildQueryString } from "@/lib/api";
-import type { AdminProduct, Category, DashboardStats, Order, OrderStatus, PageResponse, ProductDetail } from "@/types";
+import type { AdminProduct, Category, DashboardStats, Order, OrderStatus, OrderStatusHistory, PageResponse, PaymentTransaction, ProductDetail, PaymentRefund, Shipment, Invoice } from "@/types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
 
@@ -83,8 +83,31 @@ export function getAdminOrderById(id: number | string, token: string): Promise<O
   return apiFetch<Order>(`/admin/orders/${id}`, { token, cache: "no-store" });
 }
 
+export function getOrderPayments(id: number | string, token: string): Promise<PaymentTransaction[]> {
+  return apiFetch<PaymentTransaction[]>(`/admin/orders/${id}/payments`, { token, cache: "no-store" });
+}
+
+export function getOrderStatusHistory(id: number | string, token: string): Promise<OrderStatusHistory[]> {
+  return apiFetch<OrderStatusHistory[]>(`/admin/orders/${id}/history`, { token, cache: "no-store" });
+}
+
 export function updateOrderStatus(id: number, status: OrderStatus, token: string): Promise<Order> {
   return apiFetch<Order>(`/admin/orders/${id}/status`, { method: "PATCH", token, body: JSON.stringify({ status }) });
+}
+export function getOrderRefunds(id: number | string, token: string): Promise<PaymentRefund[]> {
+  return apiFetch<PaymentRefund[]>(`/admin/orders/${id}/refunds`, { token, cache: "no-store" });
+}
+export function refundOrder(id: number, token: string): Promise<PaymentRefund> {
+  return apiFetch<PaymentRefund>(`/admin/orders/${id}/refund`, { method: "POST", token });
+}
+export function getAdminShipment(id: number | string, token: string): Promise<Shipment> {
+  return apiFetch<Shipment>(`/admin/orders/${id}/shipment`, { token, cache: "no-store" });
+}
+export function saveAdminShipment(id: number, token: string, payload: { carrier: string; trackingCode?: string; status: Shipment["status"]; shippingFee: number; estimatedDeliveryAt?: string; note?: string }): Promise<Shipment> {
+  return apiFetch<Shipment>(`/admin/orders/${id}/shipment`, { method: "PUT", token, body: JSON.stringify(payload) });
+}
+export function issueInvoice(id: number, token: string): Promise<Invoice> {
+  return apiFetch<Invoice>(`/admin/orders/${id}/invoice`, { method: "POST", token });
 }
 
 // Upload

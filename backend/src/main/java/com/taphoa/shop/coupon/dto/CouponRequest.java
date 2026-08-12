@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record CouponRequest(
         @NotBlank(message = "Mã khuyến mãi không được để trống")
@@ -36,6 +37,14 @@ public record CouponRequest(
 
         @Min(value = 1, message = "Giới hạn lượt dùng phải >= 1")
         Integer usageLimit,
+
+        @Min(value = 1, message = "Giới hạn mỗi khách phải >= 1")
+        Integer perCustomerLimit,
+
+        Boolean firstOrderOnly,
+
+        List<Long> categoryIds,
+        List<Long> productIds,
 
         OffsetDateTime startsAt,
         OffsetDateTime expiresAt,

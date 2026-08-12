@@ -23,6 +23,9 @@ public record OrderResponse(
         String shippingPhone,
         String shippingAddress,
         String note,
+        OffsetDateTime cancelledAt,
+        String cancellationReason,
+        String cancellationSource,
         /** Nhân viên đã lập hoá đơn — null với đơn khách tự đặt. */
         String createdByName,
         OffsetDateTime createdAt,
@@ -45,6 +48,9 @@ public record OrderResponse(
                 order.getShippingPhone(),
                 order.getShippingAddress(),
                 order.getNote(),
+                order.getCancelledAt(),
+                order.getCancellationReason(),
+                order.getCancellationSource() == null ? null : order.getCancellationSource().name(),
                 order.getCreatedBy() != null ? order.getCreatedBy().getFullName() : null,
                 order.getCreatedAt(),
                 order.getItems().stream().map(OrderItemResponse::from).toList()

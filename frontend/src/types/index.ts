@@ -20,6 +20,8 @@ export interface ProductSummary {
   stockQuantity: number;
   categoryName: string;
   categorySlug: string;
+  ratingAverage: number;
+  reviewCount: number;
 }
 
 export interface ProductDetail {
@@ -39,6 +41,14 @@ export interface ProductDetail {
   categoryId: number;
   categoryName: string;
   categorySlug: string;
+  ratingAverage: number;
+  reviewCount: number;
+}
+
+export interface ProductReview {
+  id: number; productId: number; userName: string; rating: number;
+  title: string | null; comment: string | null; verifiedPurchase: boolean;
+  visible: boolean; createdAt: string; updatedAt: string;
 }
 
 /**
@@ -69,7 +79,7 @@ export interface ApiErrorBody {
 
 export type OrderStatus = "PENDING" | "PROCESSING" | "SHIPPING" | "COMPLETED" | "CANCELLED";
 export type PaymentMethod = "COD" | "VNPAY";
-export type PaymentStatus = "UNPAID" | "PAID" | "FAILED";
+export type PaymentStatus = "UNPAID" | "PAID" | "FAILED" | "EXPIRED" | "REFUND_PENDING" | "REFUNDED";
 
 export interface OrderItem {
   id: number;
@@ -99,10 +109,42 @@ export interface Order {
   shippingPhone: string;
   shippingAddress: string;
   note: string | null;
+  cancelledAt: string | null;
+  cancellationReason: string | null;
+  cancellationSource: "CUSTOMER" | "STAFF" | "SYSTEM" | null;
   /** Nhân viên đã lập hoá đơn — null với đơn khách tự đặt. */
   createdByName: string | null;
   createdAt: string;
   items: OrderItem[];
+}
+
+export interface PaymentTransaction {
+  id: number;
+  provider: string;
+  gatewayTransactionNo: string | null;
+  amount: number;
+  status: "SUCCESS" | "FAILED";
+  responseCode: string | null;
+  gatewayStatus: string | null;
+  bankCode: string | null;
+  cardType: string | null;
+  paidAt: string | null;
+  firstCallbackSource: "RETURN" | "IPN";
+  lastCallbackSource: "RETURN" | "IPN";
+  callbackCount: number;
+  receivedAt: string;
+  lastReceivedAt: string;
+}
+
+export interface OrderStatusHistory {
+  id: number;
+  fromStatus: OrderStatus | null;
+  toStatus: OrderStatus;
+  source: "CUSTOMER" | "STAFF" | "SYSTEM" | "PAYMENT";
+  actorId: number | null;
+  actorName: string | null;
+  note: string | null;
+  createdAt: string;
 }
 
 export type DiscountType = "PERCENT" | "FIXED";
@@ -117,6 +159,10 @@ export interface Coupon {
   minOrderAmount: number;
   usageLimit: number | null;
   usedCount: number;
+  perCustomerLimit: number | null;
+  firstOrderOnly: boolean;
+  categoryIds: number[];
+  productIds: number[];
   startsAt: string | null;
   expiresAt: string | null;
   isActive: boolean;
@@ -214,6 +260,7 @@ export interface InventoryItem {
   unit: string;
   categoryName: string | null;
   stockQuantity: number;
+  minStockQuantity: number;
   price: number;
   salePrice: number | null;
   /** Chỉ quản lý mới nhận được giá vốn; nhân viên nhận null. */
@@ -229,6 +276,59 @@ export interface InventorySummary {
   lowStockCount: number;
   totalQuantity: number;
   totalStockValue: number | null;
+}
+
+export type InventoryMovementType = "INITIAL" | "SALE_ONLINE" | "SALE_POS" | "PURCHASE" |
+  "ORDER_CANCELLATION" | "ADJUSTMENT" | "STOCKTAKE";
+
+export interface InventoryMovement {
+  id: number; productId: number; productName: string; sku: string | null;
+  movementType: InventoryMovementType; quantityDelta: number; stockBefore: number; stockAfter: number;
+  referenceType: string | null; referenceCode: string | null; actorName: string | null;
+  reason: string; createdAt: string;
+}
+
+export type StocktakeStatus = "DRAFT" | "COMPLETED" | "CANCELLED";
+export interface Stocktake {
+  id: number; code: string; status: StocktakeStatus; note: string | null;
+  createdBy: string | null; completedBy: string | null; createdAt: string; completedAt: string | null;
+  items: { productId: number; productName: string; sku: string | null; expectedQuantity: number; countedQuantity: number; variance: number }[];
+}
+
+export type ReturnStatus = "REQUESTED" | "APPROVED" | "REJECTED" | "COMPLETED";
+export interface MerchandiseReturn {
+  id: number; returnCode: string; orderId: number; orderCode: string; status: ReturnStatus;
+  reason: string; customerNote: string | null; staffNote: string | null; refundAmount: number;
+  items: { orderItemId: number; productName: string; quantity: number; refundAmount: number }[];
+  requestedAt: string; reviewedAt: string | null; completedAt: string | null;
+}
+export interface Shipment {
+  id: number; orderId: number; carrier: string; trackingCode: string | null;
+  status: "CREATED" | "PICKED_UP" | "IN_TRANSIT" | "DELIVERED" | "FAILED" | "RETURNED";
+  shippingFee: number; estimatedDeliveryAt: string | null; pickedUpAt: string | null;
+  deliveredAt: string | null; note: string | null; updatedAt: string;
+}
+export interface Invoice {
+  id: number; invoiceNumber: string; orderId: number; orderCode: string; subtotal: number;
+  discountAmount: number; shippingFee: number; taxAmount: number; totalAmount: number;
+  buyerName: string; buyerPhone: string; buyerAddress: string; issuedAt: string;
+}
+export interface PaymentRefund {
+  id: number; orderId: number; requestId: string; gatewayTransactionNo: string; amount: number;
+  status: "REQUESTED" | "SUCCESS" | "FAILED"; responseCode: string | null; message: string | null;
+  requestedBy: string | null; requestedAt: string; completedAt: string | null;
+}
+export interface AdminAuditLog {
+  id: number; actorId: number | null; actorEmail: string | null; method: string;
+  path: string; status: number; ipAddress: string | null; createdAt: string;
+}
+export interface AuthSessionInfo {
+  id: string; ipAddress: string | null; userAgent: string | null; createdAt: string;
+  lastSeenAt: string; expiresAt: string; current: boolean; revoked: boolean;
+}
+export interface UserNotification {
+  id: number; type: string; title: string; message: string; actionUrl: string | null;
+  read: boolean; createdAt: string; readAt: string | null;
 }
 
 /** Sản phẩm trên màn hình bán hàng — cố tình không có giá vốn. */

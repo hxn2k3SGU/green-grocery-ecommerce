@@ -48,6 +48,9 @@ app:
     # nhiên lúc khởi động (an toàn, đổi lại phiên đăng nhập mất sau mỗi lần restart).
     secret: ${TAPHOA_JWT_SECRET:}
     expiration-ms: ${TAPHOA_JWT_EXPIRATION_MS:86400000}
+  rate-limit:
+    requests-per-minute: ${TAPHOA_RATE_LIMIT_PER_MINUTE:300}
+    auth-requests-per-minute: ${TAPHOA_AUTH_RATE_LIMIT_PER_MINUTE:10}
   public-url: ${TAPHOA_PUBLIC_URL:http://localhost:8080}
   upload:
     dir: ${TAPHOA_UPLOAD_DIR:uploads}
@@ -65,13 +68,27 @@ app:
     # Client ID của OAuth 2.0 Web application, dùng để kiểm tra audience của ID token.
     client-id: ${TAPHOA_GOOGLE_CLIENT_ID:}
   vnpay:
+    expiration-scan-ms: ${TAPHOA_VNPAY_EXPIRATION_SCAN_MS:60000}
     tmn-code: ${TAPHOA_VNPAY_TMN_CODE:}
     hash-secret: ${TAPHOA_VNPAY_HASH_SECRET:}
     pay-url: ${TAPHOA_VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
     return-url: ${TAPHOA_VNPAY_RETURN_URL:http://localhost:3000/checkout/vnpay-return}
     pos-return-url: ${TAPHOA_VNPAY_POS_RETURN_URL:http://localhost:3000/admin/pos/vnpay-return}
+    refund-url: ${TAPHOA_VNPAY_REFUND_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
     ipn-url: ${TAPHOA_VNPAY_IPN_URL:http://localhost:8080/api/payments/vnpay/ipn}
 
 logging:
   level:
     com.taphoa.shop: DEBUG
+
+management:
+  health:
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

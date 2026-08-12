@@ -1,0 +1,3 @@
+package com.taphoa.shop.returns;
+
+public enum ReturnStatus { REQUESTED, APPROVED, REJECTED, COMPLETED }

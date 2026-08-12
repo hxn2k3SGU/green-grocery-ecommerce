@@ -15,7 +15,9 @@ public record ProductSummaryResponse(
         Boolean isFeatured,
         Integer stockQuantity,
         String categoryName,
-        String categorySlug
+        String categorySlug,
+        BigDecimal ratingAverage,
+        Integer reviewCount
 ) {
     public static ProductSummaryResponse from(Product product) {
         return new ProductSummaryResponse(
@@ -29,7 +31,9 @@ public record ProductSummaryResponse(
                 product.getIsFeatured(),
                 product.getStockQuantity(),
                 product.getCategory().getName(),
-                product.getCategory().getSlug()
+                product.getCategory().getSlug(),
+                product.getRatingAverage(),
+                product.getReviewCount()
         );
     }
 }

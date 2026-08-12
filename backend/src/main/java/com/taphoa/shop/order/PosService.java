@@ -8,6 +8,8 @@ import com.taphoa.shop.order.dto.PosProductResponse;
 import com.taphoa.shop.order.dto.PosSaleRequest;
 import com.taphoa.shop.order.dto.PosSaleResponse;
 import com.taphoa.shop.payment.VnpayService;
+import com.taphoa.shop.inventory.InventoryMovementService;
+import com.taphoa.shop.inventory.InventoryMovementType;
 import com.taphoa.shop.product.Product;
 import com.taphoa.shop.product.ProductRepository;
 import com.taphoa.shop.user.User;
@@ -20,6 +22,9 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Bán hàng tại quầy — chức năng của vai trò NHÂN VIÊN.
@@ -41,6 +46,7 @@ public class PosService {
     private final UserRepository userRepository;
     private final OrderService orderService;
     private final VnpayService vnpayService;
+    private final InventoryMovementService inventoryMovementService;
 
     /** Tìm sản phẩm để thêm vào hoá đơn. Bỏ trống từ khoá thì trả về danh sách đầu. */
     @Transactional(readOnly = true)
@@ -71,6 +77,7 @@ public class PosService {
                 // Tiền mặt hoàn tất ngay; VNPay chỉ hoàn tất sau callback/IPN hợp lệ.
                 .status(vnpay ? OrderStatus.PENDING : OrderStatus.COMPLETED)
                 .paymentStatus(vnpay ? PaymentStatus.UNPAID : PaymentStatus.PAID)
+                .paymentExpiresAt(vnpay ? java.time.OffsetDateTime.now().plusMinutes(15) : null)
                 // COD được hiển thị là "Tiền mặt" khi channel = POS.
                 .paymentMethod(request.paymentMethod())
                 .shippingName(StringUtils.hasText(request.customerName())
@@ -81,10 +88,11 @@ public class PosService {
                 .note(StringUtils.hasText(request.note()) ? request.note().trim() : null)
                 .build();
 
+        Map<Long, Product> lockedProducts = lockRequestedProducts(request.items());
         BigDecimal subtotal = BigDecimal.ZERO;
 
         for (OrderItemRequest itemRequest : request.items()) {
-            Product product = productRepository.findById(itemRequest.productId())
+            Product product = java.util.Optional.ofNullable(lockedProducts.get(itemRequest.productId()))
                     .orElseThrow(() -> new ResourceNotFoundException(
                             "Không tìm thấy sản phẩm: " + itemRequest.productId()));
 
@@ -104,8 +112,12 @@ public class PosService {
             BigDecimal lineTotal = unitPrice.multiply(BigDecimal.valueOf(itemRequest.quantity()));
             subtotal = subtotal.add(lineTotal);
 
-            product.setStockQuantity(product.getStockQuantity() - itemRequest.quantity());
+            int stockBefore = product.getStockQuantity();
+            product.setStockQuantity(stockBefore - itemRequest.quantity());
             productRepository.save(product);
+            inventoryMovementService.record(product, InventoryMovementType.SALE_POS,
+                    stockBefore, product.getStockQuantity(), "ORDER", order.getOrderCode(), staff,
+                    "Trừ kho khi bán tại quầy");
 
             order.addItem(OrderItem.builder()
                     .product(product)
@@ -127,5 +139,21 @@ public class PosService {
         Order saved = orderRepository.save(order);
         String paymentUrl = vnpay ? vnpayService.buildPaymentUrl(saved, ipAddress) : null;
         return new PosSaleResponse(OrderResponse.from(saved), paymentUrl);
+    }
+
+    private Map<Long, Product> lockRequestedProducts(List<OrderItemRequest> items) {
+        List<Long> ids = items.stream()
+                .map(OrderItemRequest::productId)
+                .distinct()
+                .sorted()
+                .toList();
+        Map<Long, Product> products = productRepository.findAllByIdForUpdate(ids).stream()
+                .collect(Collectors.toMap(Product::getId, Function.identity()));
+        for (Long id : ids) {
+            if (!products.containsKey(id)) {
+                throw new ResourceNotFoundException("Không tìm thấy sản phẩm: " + id);
+            }
+        }
+        return products;
     }
 }

@@ -10,7 +10,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
 import java.util.Set;
 import java.util.UUID;
 
@@ -21,6 +23,8 @@ public class UploadService {
 
     private final Path uploadDir;
     private final String publicUrl;
+    private static final int MAX_DIMENSION = 1600;
+    private static final long MAX_PIXELS = 25_000_000L;
 
     public UploadService(
             @Value("${app.upload.dir}") String uploadDir,
@@ -42,12 +46,28 @@ public class UploadService {
         try {
             Files.createDirectories(uploadDir);
 
-            String extension = extractExtension(file.getOriginalFilename());
+            BufferedImage source;
+            try (InputStream in = file.getInputStream()) { source = ImageIO.read(in); }
+            if (source == null) throw new BadRequestException("Nội dung tệp không phải ảnh hợp lệ");
+            if ((long) source.getWidth() * source.getHeight() > MAX_PIXELS) {
+                throw new BadRequestException("Kích thước ảnh quá lớn");
+            }
+            double scale = Math.min(1d, (double) MAX_DIMENSION / Math.max(source.getWidth(), source.getHeight()));
+            int width = Math.max(1, (int) Math.round(source.getWidth() * scale));
+            int height = Math.max(1, (int) Math.round(source.getHeight() * scale));
+            boolean alpha = source.getColorModel().hasAlpha();
+            BufferedImage optimized = new BufferedImage(width, height,
+                    alpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+            Graphics2D graphics = optimized.createGraphics();
+            graphics.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            graphics.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            graphics.drawImage(source, 0, 0, width, height, null);
+            graphics.dispose();
+            String extension = alpha ? ".png" : ".jpg";
             String filename = UUID.randomUUID() + extension;
             Path target = uploadDir.resolve(filename).normalize();
-
-            try (InputStream in = file.getInputStream()) {
-                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+            if (!ImageIO.write(optimized, alpha ? "png" : "jpeg", target.toFile())) {
+                throw new BadRequestException("Không thể chuyển đổi định dạng ảnh");
             }
 
             return publicUrl + "/uploads/" + filename;
@@ -56,10 +76,4 @@ public class UploadService {
         }
     }
 
-    private String extractExtension(String originalFilename) {
-        if (!StringUtils.hasText(originalFilename) || !originalFilename.contains(".")) {
-            return "";
-        }
-        return originalFilename.substring(originalFilename.lastIndexOf('.'));
-    }
 }

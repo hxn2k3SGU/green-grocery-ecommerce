@@ -20,6 +20,22 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "loremflickr.com",
       },
+      {
+        protocol: "https",
+        hostname: "cdnv2.tgdd.vn",
+      },
+      {
+        protocol: "https",
+        hostname: "cdn.tgdd.vn",
+      },
+      {
+        protocol: "https",
+        hostname: "www.bachhoaxanh.com",
+      },
+      {
+        protocol: "https",
+        hostname: "sunhouse.com.vn",
+      },
     ],
   },
 };

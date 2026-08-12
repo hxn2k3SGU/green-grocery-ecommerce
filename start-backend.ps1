@@ -13,9 +13,7 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $envFile = Join-Path $root "backend\.env"
 
 if (-not (Test-Path $envFile)) {
-    Write-Host "Khong tim thay backend\.env" -ForegroundColor Red
-    Write-Host "Hay tao file do (xem backend\.env.example) roi chay lai." -ForegroundColor Yellow
-    exit 1
+    Write-Host "Khong tim thay backend\.env - dung cau hinh local mac dinh." -ForegroundColor DarkYellow
 }
 
 # --- Nạp từng dòng KEY=VALUE, bỏ qua dòng trống và dòng chú thích ---
@@ -24,7 +22,7 @@ $loaded = 0
 $seen = @{}
 $duplicates = @()
 
-foreach ($line in Get-Content $envFile -Encoding UTF8) {
+foreach ($line in @(if (Test-Path $envFile) { Get-Content $envFile -Encoding UTF8 })) {
     $trimmed = $line.Trim()
     if ($trimmed -eq "" -or $trimmed.StartsWith("#")) { continue }
 
@@ -44,6 +42,25 @@ foreach ($line in Get-Content $envFile -Encoding UTF8) {
 
     Set-Item -Path "Env:$key" -Value $value
     $loaded++
+}
+
+# Local convenience: backend chỉ cần Google Client ID (không cần Client Secret).
+# Nếu backend/.env chưa khai báo, dùng cùng AUTH_GOOGLE_ID của Next.js để hai
+# phía luôn xác minh đúng một OAuth application.
+if ([string]::IsNullOrWhiteSpace($env:TAPHOA_GOOGLE_CLIENT_ID)) {
+    $frontendEnv = Join-Path $root "frontend\.env.local"
+    if (Test-Path $frontendEnv) {
+        $googleLine = Get-Content $frontendEnv -Encoding UTF8 |
+            Where-Object { $_ -match '^\s*AUTH_GOOGLE_ID\s*=' } |
+            Select-Object -First 1
+        if ($googleLine) {
+            $googleClientId = ($googleLine -split '=', 2)[1].Trim().Trim('"')
+            if (-not [string]::IsNullOrWhiteSpace($googleClientId)) {
+                $env:TAPHOA_GOOGLE_CLIENT_ID = $googleClientId
+                Write-Host "Da dong bo Google Client ID tu frontend\.env.local" -ForegroundColor Green
+            }
+        }
+    }
 }
 
 Write-Host "Da nap $loaded bien moi truong tu backend\.env" -ForegroundColor Green

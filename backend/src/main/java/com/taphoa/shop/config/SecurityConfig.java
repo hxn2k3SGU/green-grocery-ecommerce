@@ -2,6 +2,8 @@ package com.taphoa.shop.config;
 
 import com.taphoa.shop.security.JwtAuthFilter;
 import com.taphoa.shop.security.MustChangePasswordFilter;
+import com.taphoa.shop.security.RateLimitFilter;
+import com.taphoa.shop.audit.AdminAuditFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -37,6 +39,8 @@ public class SecurityConfig {
     private final JwtAuthFilter jwtAuthFilter;
     private final MustChangePasswordFilter mustChangePasswordFilter;
     private final UserDetailsService userDetailsService;
+    private final RateLimitFilter rateLimitFilter;
+    private final AdminAuditFilter adminAuditFilter;
 
     @Value("${app.cors.allowed-origins}")
     private String allowedOrigins;
@@ -91,6 +95,7 @@ public class SecurityConfig {
                         // theo dõi, cập nhật trạng thái đơn khách đặt trên website.
                         .requestMatchers("/api/admin/pos/**").hasRole("STAFF")
                         .requestMatchers("/api/admin/orders/**").hasAnyRole("STAFF", "MANAGER")
+                        .requestMatchers("/api/admin/returns/**").hasAnyRole("STAFF", "MANAGER")
 
                         // Còn lại của khu quản trị (nhân viên, lương, thống kê, nhà cung cấp,
                         // phiếu nhập, sản phẩm, danh mục, khuyến mãi) — việc của quản lý.
@@ -98,18 +103,35 @@ public class SecurityConfig {
 
                         // Sửa sản phẩm/danh mục qua endpoint công khai cũng chỉ quản lý mới được.
                         .requestMatchers(HttpMethod.POST, "/api/products/**", "/api/categories/**").hasRole("MANAGER")
+                        .requestMatchers(HttpMethod.PUT, "/api/products/*/reviews/me").hasRole("CUSTOMER")
                         .requestMatchers(HttpMethod.PUT, "/api/products/**", "/api/categories/**").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.DELETE, "/api/products/**", "/api/categories/**").hasRole("MANAGER")
 
                         .anyRequest().authenticated()
                 )
                 .authenticationProvider(authenticationProvider())
+                .addFilterBefore(rateLimitFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(adminAuditFilter, JwtAuthFilter.class)
                 // Chạy ngay sau JwtAuthFilter (đã có Authentication) và trước tầng phân quyền,
                 // để chặn tài khoản đang bị buộc đổi mật khẩu ở TẦNG SERVER.
                 .addFilterAfter(mustChangePasswordFilter, JwtAuthFilter.class);
 
         return http.build();
+    }
+
+    @Bean
+    public FilterRegistrationBean<RateLimitFilter> disableRateLimitAutoRegistration(RateLimitFilter filter) {
+        FilterRegistrationBean<RateLimitFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<AdminAuditFilter> disableAuditAutoRegistration(AdminAuditFilter filter) {
+        FilterRegistrationBean<AdminAuditFilter> registration = new FilterRegistrationBean<>(filter);
+        registration.setEnabled(false);
+        return registration;
     }
 
     /**

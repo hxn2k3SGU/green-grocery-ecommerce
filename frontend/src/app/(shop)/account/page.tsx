@@ -6,6 +6,8 @@ import { getMyProfile } from "@/lib/users";
 import { formatCurrency, formatDateOnly } from "@/lib/utils";
 import ProfileForm from "@/components/account/ProfileForm";
 import ChangePasswordForm from "@/components/account/ChangePasswordForm";
+import { getNotifications, getSessions } from "@/lib/security";
+import { SecurityAndNotifications } from "@/components/account/SecurityAndNotifications";
 
 export const metadata: Metadata = { title: "Tài khoản của tôi" };
 
@@ -16,7 +18,9 @@ export default async function AccountPage() {
     return null;
   }
 
-  const profile = await getMyProfile(session.accessToken);
+  const [profile, sessions, notifications] = await Promise.all([
+    getMyProfile(session.accessToken), getSessions(session.accessToken), getNotifications(session.accessToken),
+  ]);
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6 lg:px-8">
@@ -100,6 +104,7 @@ export default async function AccountPage() {
           )}
         </section>
       </div>
+      <SecurityAndNotifications token={session.accessToken} sessions={sessions} notifications={notifications.items} />
     </div>
   );
 }

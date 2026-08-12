@@ -14,6 +14,7 @@ import com.taphoa.shop.common.exception.UnauthorizedException;
 import com.taphoa.shop.mail.MailService;
 import com.taphoa.shop.security.GoogleTokenVerifier;
 import com.taphoa.shop.security.JwtService;
+import com.taphoa.shop.security.AuthSessionService;
 import com.taphoa.shop.user.AuthProvider;
 import com.taphoa.shop.user.Role;
 import com.taphoa.shop.user.User;
@@ -53,6 +54,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final GoogleTokenVerifier googleTokenVerifier;
     private final PasswordResetProcessor passwordResetProcessor;
+    private final AuthSessionService authSessionService;
 
     public AuthResponse register(RegisterRequest request) {
         String email = normalizeEmail(request.email());
@@ -207,6 +209,13 @@ public class AuthService {
     private AuthResponse buildAuthResponse(User user) {
         String token = jwtService.generateToken(
                 user.getId(), user.getEmail(), user.getRole().name(), user.getPasswordChangedAt());
+        jakarta.servlet.http.HttpServletRequest request = null;
+        var attributes = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attributes instanceof org.springframework.web.context.request.ServletRequestAttributes servlet) {
+            request = servlet.getRequest();
+        }
+        authSessionService.create(jwtService.extractSessionId(token), user, jwtService.extractExpiration(token),
+                request == null ? null : request.getRemoteAddr(), request == null ? null : request.getHeader("User-Agent"));
         return new AuthResponse(token, UserResponse.from(user));
     }
 

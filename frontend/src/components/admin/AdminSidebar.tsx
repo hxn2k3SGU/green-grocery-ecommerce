@@ -34,6 +34,15 @@ interface NavItem {
  */
 const NAV_GROUPS: { title: string; roles: AdminRole[]; items: NavItem[] }[] = [
   {
+    title: "Hậu mãi & kiểm soát",
+    roles: ["STAFF", "MANAGER"],
+    items: [
+      { href: "/admin/returns", label: "Đổi trả hàng", icon: ShoppingBag, roles: ["STAFF", "MANAGER"] },
+      { href: "/admin/audit-logs", label: "Nhật ký quản trị", icon: ReceiptText, roles: ["MANAGER"] },
+      { href: "/admin/reviews", label: "Kiểm duyệt đánh giá", icon: TicketPercent, roles: ["MANAGER"] },
+    ],
+  },
+  {
     title: "Bán hàng",
     roles: ["STAFF", "MANAGER"],
     items: [

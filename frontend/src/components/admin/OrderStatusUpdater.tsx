@@ -15,6 +15,14 @@ const STATUS_OPTIONS: { value: OrderStatus; label: string }[] = [
   { value: "CANCELLED", label: "Đã hủy" },
 ];
 
+const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
+  PENDING: ["PROCESSING", "CANCELLED"],
+  PROCESSING: ["SHIPPING", "CANCELLED"],
+  SHIPPING: ["COMPLETED"],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
 interface OrderStatusUpdaterProps {
   order: Order;
   compact?: boolean;
@@ -29,6 +37,7 @@ export default function OrderStatusUpdater({ order, compact = false }: OrderStat
 
   const selectableStatuses = STATUS_OPTIONS.filter(({ value }) => {
     if (value === order.status) return true;
+    if (!NEXT_STATUSES[order.status].includes(value)) return false;
     if (value === "CANCELLED" && order.paymentStatus === "PAID") return false;
     if (
       order.channel === "ONLINE" &&

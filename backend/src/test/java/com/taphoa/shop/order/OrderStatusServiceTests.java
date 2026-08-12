@@ -25,18 +25,21 @@ class OrderStatusServiceTests {
     @Mock private ProductRepository productRepository;
     @Mock private UserRepository userRepository;
     @Mock private CouponService couponService;
+    @Mock private OrderStatusHistoryRepository statusHistoryRepository;
 
     private OrderService orderService;
 
     @BeforeEach
     void setUp() {
-        orderService = new OrderService(orderRepository, productRepository, userRepository, couponService);
+        orderService = new OrderService(orderRepository, productRepository, userRepository, couponService,
+                statusHistoryRepository, org.mockito.Mockito.mock(com.taphoa.shop.inventory.InventoryMovementService.class));
     }
 
     @Test
     void completingOnlineCodOrderAlsoMarksItPaid() {
         Order order = onlineOrder(PaymentMethod.COD, PaymentStatus.UNPAID);
-        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        order.setStatus(OrderStatus.SHIPPING);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
         when(orderRepository.save(order)).thenReturn(order);
 
         var response = orderService.updateStatus(1L, OrderStatus.COMPLETED);
@@ -47,9 +50,21 @@ class OrderStatusServiceTests {
     }
 
     @Test
+    void cannotSkipFromPendingStraightToShipping() {
+        Order order = onlineOrder(PaymentMethod.COD, PaymentStatus.UNPAID);
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
+
+        assertThatThrownBy(() -> orderService.updateStatus(1L, OrderStatus.SHIPPING))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Không thể chuyển đơn");
+
+        verify(orderRepository, never()).save(order);
+    }
+
+    @Test
     void unpaidOnlineVnpayOrderCannotAdvance() {
         Order order = onlineOrder(PaymentMethod.VNPAY, PaymentStatus.UNPAID);
-        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateStatus(1L, OrderStatus.PROCESSING))
                 .isInstanceOf(BadRequestException.class)
@@ -63,7 +78,7 @@ class OrderStatusServiceTests {
     void paidOrderCannotBeCancelledWithoutRefund() {
         Order order = onlineOrder(PaymentMethod.VNPAY, PaymentStatus.PAID);
         order.setStatus(OrderStatus.PROCESSING);
-        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateStatus(1L, OrderStatus.CANCELLED))
                 .isInstanceOf(BadRequestException.class)
@@ -77,7 +92,7 @@ class OrderStatusServiceTests {
     void cancelledOrderCannotBeReopened() {
         Order order = onlineOrder(PaymentMethod.COD, PaymentStatus.UNPAID);
         order.setStatus(OrderStatus.CANCELLED);
-        when(orderRepository.findById(1L)).thenReturn(Optional.of(order));
+        when(orderRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(order));
 
         assertThatThrownBy(() -> orderService.updateStatus(1L, OrderStatus.PENDING))
                 .isInstanceOf(BadRequestException.class)

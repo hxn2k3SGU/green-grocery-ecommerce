@@ -6,7 +6,7 @@ import type { Coupon, PageResponse, ValidatedCoupon } from "@/types";
  * khi đặt hàng, máy chủ tính lại từ đầu và chỉ nhận mã, không nhận số tiền.
  */
 export function validateCoupon(
-  payload: { code: string; subtotal: number },
+  payload: { code: string; subtotal: number; items: { productId: number; quantity: number }[] },
   token: string
 ): Promise<ValidatedCoupon> {
   return apiFetch<ValidatedCoupon>("/coupons/validate", {
@@ -28,6 +28,10 @@ export interface CouponPayload {
   maxDiscountAmount?: number | null;
   minOrderAmount?: number;
   usageLimit?: number | null;
+  perCustomerLimit?: number | null;
+  firstOrderOnly?: boolean;
+  categoryIds?: number[];
+  productIds?: number[];
   startsAt?: string | null;
   expiresAt?: string | null;
   isActive?: boolean;

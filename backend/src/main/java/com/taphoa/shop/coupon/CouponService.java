@@ -15,13 +15,26 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.Locale;
+import com.taphoa.shop.order.OrderRepository;
+import com.taphoa.shop.order.OrderStatus;
+import com.taphoa.shop.user.UserRepository;
+import com.taphoa.shop.category.CategoryRepository;
+import com.taphoa.shop.product.ProductRepository;
 
 @Service
 @RequiredArgsConstructor
 public class CouponService {
 
     private final CouponRepository couponRepository;
+    private final CouponUsageRepository usageRepository;
+    private final OrderRepository orderRepository;
+    private final UserRepository userRepository;
+    private final CategoryRepository categoryRepository;
+    private final ProductRepository productRepository;
 
     // ------------------------------------------------------------------
     // Dành cho khách hàng
@@ -31,13 +44,41 @@ public class CouponService {
     @Transactional(readOnly = true)
     public ValidateCouponResponse validate(ValidateCouponRequest request) {
         Coupon coupon = requireUsable(request.code(), request.subtotal());
-        BigDecimal discount = coupon.calculateDiscount(request.subtotal());
+        BigDecimal discountBase = request.subtotal();
+        BigDecimal actualSubtotal = request.subtotal();
+
+        if (request.items() != null && !request.items().isEmpty()) {
+            var productIds = request.items().stream().map(ValidateCouponRequest.Item::productId).distinct().toList();
+            Map<Long, com.taphoa.shop.product.Product> products = productRepository.findAllById(productIds).stream()
+                    .collect(Collectors.toMap(com.taphoa.shop.product.Product::getId, Function.identity()));
+            if (products.size() != productIds.size()) {
+                throw new BadRequestException("Có sản phẩm trong giỏ hàng không còn tồn tại");
+            }
+
+            actualSubtotal = BigDecimal.ZERO;
+            discountBase = BigDecimal.ZERO;
+            for (var item : request.items()) {
+                var product = products.get(item.productId());
+                BigDecimal price = product.getSalePrice() != null ? product.getSalePrice() : product.getPrice();
+                BigDecimal lineTotal = price.multiply(BigDecimal.valueOf(item.quantity()));
+                actualSubtotal = actualSubtotal.add(lineTotal);
+                if (coupon.appliesTo(product)) discountBase = discountBase.add(lineTotal);
+            }
+            requireUsable(request.code(), actualSubtotal);
+        } else if (!coupon.getCategories().isEmpty() || !coupon.getProducts().isEmpty()) {
+            throw new BadRequestException("Cần thông tin giỏ hàng để kiểm tra phạm vi áp dụng của mã");
+        }
+
+        if (discountBase.signum() == 0) {
+            throw new BadRequestException("Mã khuyến mãi không áp dụng cho sản phẩm nào trong giỏ hàng");
+        }
+        BigDecimal discount = coupon.calculateDiscount(discountBase);
 
         return new ValidateCouponResponse(
                 coupon.getCode(),
                 coupon.getDescription(),
                 discount,
-                request.subtotal().subtract(discount)
+                actualSubtotal.subtract(discount)
         );
     }
 
@@ -86,9 +127,33 @@ public class CouponService {
         return couponRepository.tryConsume(couponId) > 0;
     }
 
+    @Transactional
+    public boolean consumeForCustomer(Coupon coupon, Long userId, String orderCode) {
+        if (coupon.getPerCustomerLimit() != null
+                && usageRepository.countByCouponIdAndUserIdAndReleasedAtIsNull(coupon.getId(), userId)
+                    >= coupon.getPerCustomerLimit()) {
+            throw new BadRequestException("Bạn đã dùng hết số lượt cho mã khuyến mãi này");
+        }
+        if (Boolean.TRUE.equals(coupon.getFirstOrderOnly())
+                && orderRepository.countByUserId(userId) > 0) {
+            throw new BadRequestException("Mã này chỉ áp dụng cho đơn hàng đầu tiên");
+        }
+        if (couponRepository.tryConsume(coupon.getId()) == 0) return false;
+        usageRepository.save(CouponUsage.builder().coupon(coupon)
+                .user(userRepository.getReferenceById(userId)).orderCode(orderCode).build());
+        return true;
+    }
+
     /** Trả lại lượt dùng khi đơn hàng bị huỷ, để mã không bị hao vì đơn không thành. */
     @Transactional
     public void release(Long couponId) {
+        couponRepository.release(couponId);
+    }
+
+    @Transactional
+    public void release(Long couponId, String orderCode) {
+        usageRepository.findByOrderCodeAndReleasedAtIsNull(orderCode)
+                .ifPresent(usage -> usage.setReleasedAt(java.time.OffsetDateTime.now()));
         couponRepository.release(couponId);
     }
 
@@ -162,6 +227,18 @@ public class CouponService {
         coupon.setMaxDiscountAmount(type == DiscountType.PERCENT ? request.maxDiscountAmount() : null);
         coupon.setMinOrderAmount(request.minOrderAmount() != null ? request.minOrderAmount() : BigDecimal.ZERO);
         coupon.setUsageLimit(request.usageLimit());
+        coupon.setPerCustomerLimit(request.perCustomerLimit());
+        coupon.setFirstOrderOnly(Boolean.TRUE.equals(request.firstOrderOnly()));
+        java.util.List<Long> categoryIds = request.categoryIds() == null ? java.util.List.of()
+                : request.categoryIds().stream().distinct().toList();
+        java.util.List<Long> productIds = request.productIds() == null ? java.util.List.of()
+                : request.productIds().stream().distinct().toList();
+        var categories = categoryRepository.findAllById(categoryIds);
+        var products = productRepository.findAllById(productIds);
+        if (categories.size() != categoryIds.size()) throw new BadRequestException("Có danh mục áp dụng không tồn tại");
+        if (products.size() != productIds.size()) throw new BadRequestException("Có sản phẩm áp dụng không tồn tại");
+        coupon.getCategories().clear(); coupon.getCategories().addAll(categories);
+        coupon.getProducts().clear(); coupon.getProducts().addAll(products);
         coupon.setStartsAt(request.startsAt());
         coupon.setExpiresAt(request.expiresAt());
         coupon.setIsActive(request.isActive() == null || request.isActive());

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
@@ -26,12 +27,17 @@ class PaymentServiceTests {
     @Mock private OrderRepository orderRepository;
     @Mock private OrderService orderService;
     @Mock private VnpayService vnpayService;
+    @Mock private PaymentTransactionRepository paymentTransactionRepository;
 
     private PaymentService paymentService;
 
     @BeforeEach
     void setUp() {
-        paymentService = new PaymentService(orderRepository, orderService, vnpayService);
+        paymentService = new PaymentService(orderRepository, orderService, vnpayService, paymentTransactionRepository,
+                org.mockito.Mockito.mock(PaymentRefundRepository.class),
+                org.mockito.Mockito.mock(com.taphoa.shop.user.UserRepository.class),
+                org.mockito.Mockito.mock(com.taphoa.shop.notification.NotificationService.class),
+                org.mockito.Mockito.mock(com.taphoa.shop.returns.MerchandiseReturnRepository.class));
     }
 
     @Test
@@ -44,6 +50,12 @@ class PaymentServiceTests {
 
         assertThat(result.success()).isTrue();
         verify(orderService).markPaymentResult("POS-1", true);
+        ArgumentCaptor<PaymentTransaction> transaction = ArgumentCaptor.forClass(PaymentTransaction.class);
+        verify(paymentTransactionRepository).save(transaction.capture());
+        assertThat(transaction.getValue().getGatewayTransactionNo()).isEqualTo("14567890");
+        assertThat(transaction.getValue().getBankCode()).isEqualTo("NCB");
+        assertThat(transaction.getValue().getStatus()).isEqualTo(PaymentTransactionStatus.SUCCESS);
+        assertThat(transaction.getValue().getPaidAt()).isNotNull();
     }
 
     @Test
@@ -81,6 +93,9 @@ class PaymentServiceTests {
         params.put("vnp_ResponseCode", "00");
         params.put("vnp_TransactionStatus", "00");
         params.put("vnp_SecureHash", "valid");
+        params.put("vnp_TransactionNo", "14567890");
+        params.put("vnp_BankCode", "NCB");
+        params.put("vnp_PayDate", "20260807183045");
         return params;
     }
 

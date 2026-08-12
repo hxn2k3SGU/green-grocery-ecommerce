@@ -2,6 +2,12 @@ import { apiFetch, buildQueryString } from "@/lib/api";
 import type {
   Employee,
   InventoryItem,
+  InventoryMovement,
+  Stocktake,
+  MerchandiseReturn,
+  ReturnStatus,
+  AdminAuditLog,
+  ProductReview,
   InventorySummary,
   Order,
   PageResponse,
@@ -39,6 +45,52 @@ export function getInventory(
 
 export function getInventorySummary(token: string): Promise<InventorySummary> {
   return apiFetch<InventorySummary>("/admin/inventory/summary", { token, cache: "no-store" });
+}
+
+export function getInventoryMovements(token: string, productId?: number): Promise<PageResponse<InventoryMovement>> {
+  const qs = buildQueryString({ productId, page: 0, size: 30 });
+  return apiFetch<PageResponse<InventoryMovement>>(`/admin/inventory/movements${qs}`, { token, cache: "no-store" });
+}
+
+export function adjustInventory(token: string, productId: number, newQuantity: number, reason: string): Promise<InventoryItem> {
+  return apiFetch<InventoryItem>(`/admin/inventory/${productId}/adjustments`, {
+    method: "POST", token, body: JSON.stringify({ newQuantity, reason }),
+  });
+}
+
+export function updateInventoryThreshold(token: string, productId: number, minStockQuantity: number): Promise<InventoryItem> {
+  return apiFetch<InventoryItem>(`/admin/inventory/${productId}/threshold`, {
+    method: "PATCH", token, body: JSON.stringify({ minStockQuantity }),
+  });
+}
+
+export function getStocktakes(token: string): Promise<PageResponse<Stocktake>> {
+  return apiFetch<PageResponse<Stocktake>>("/admin/stocktakes?page=0&size=20", { token, cache: "no-store" });
+}
+export function createStocktake(token: string, note: string, items: { productId: number; countedQuantity: number }[]): Promise<Stocktake> {
+  return apiFetch<Stocktake>("/admin/stocktakes", { method: "POST", token, body: JSON.stringify({ note, items }) });
+}
+export function completeStocktake(token: string, id: number): Promise<Stocktake> {
+  return apiFetch<Stocktake>(`/admin/stocktakes/${id}/complete`, { method: "POST", token });
+}
+export function cancelStocktake(token: string, id: number): Promise<Stocktake> {
+  return apiFetch<Stocktake>(`/admin/stocktakes/${id}/cancel`, { method: "POST", token });
+}
+export function getAdminReturns(token: string, status?: ReturnStatus): Promise<PageResponse<MerchandiseReturn>> {
+  const qs = buildQueryString({ status, page: 0, size: 50 });
+  return apiFetch<PageResponse<MerchandiseReturn>>(`/admin/returns${qs}`, { token, cache: "no-store" });
+}
+export function reviewReturn(token: string, id: number, status: ReturnStatus, note?: string): Promise<MerchandiseReturn> {
+  return apiFetch<MerchandiseReturn>(`/admin/returns/${id}`, { method: "PATCH", token, body: JSON.stringify({ status, note }) });
+}
+export function getAuditLogs(token: string): Promise<PageResponse<AdminAuditLog>> {
+  return apiFetch<PageResponse<AdminAuditLog>>("/admin/audit-logs?page=0&size=100", { token, cache: "no-store" });
+}
+export function getAdminReviews(token: string): Promise<PageResponse<ProductReview>> {
+  return apiFetch<PageResponse<ProductReview>>("/admin/reviews?page=0&size=100", { token, cache: "no-store" });
+}
+export function setReviewVisibility(token: string, id: number, visible: boolean): Promise<ProductReview> {
+  return apiFetch<ProductReview>(`/admin/reviews/${id}/visibility`, { method: "PATCH", token, body: JSON.stringify({ visible }) });
 }
 
 // ---------------------------------------------------------------------------

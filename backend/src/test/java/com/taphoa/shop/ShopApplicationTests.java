@@ -1,10 +1,9 @@
 package com.taphoa.shop;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
+import com.taphoa.shop.support.PostgresIntegrationTest;
 
-@SpringBootTest
-class ShopApplicationTests {
+class ShopApplicationTests extends PostgresIntegrationTest {
 
 	@Test
 	void contextLoads() {

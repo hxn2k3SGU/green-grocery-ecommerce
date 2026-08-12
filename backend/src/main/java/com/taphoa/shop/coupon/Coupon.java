@@ -10,6 +10,9 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
+import java.util.*;
+import com.taphoa.shop.category.Category;
+import com.taphoa.shop.product.Product;
 
 @Entity
 @Table(name = "coupons")
@@ -49,6 +52,25 @@ public class Coupon {
     /** null = không giới hạn số lượt. */
     @Column(name = "usage_limit")
     private Integer usageLimit;
+
+    @Column(name = "per_customer_limit")
+    private Integer perCustomerLimit;
+
+    @Column(name = "first_order_only", nullable = false)
+    @Builder.Default
+    private Boolean firstOrderOnly = false;
+
+    @ManyToMany
+    @JoinTable(name = "coupon_categories", joinColumns = @JoinColumn(name = "coupon_id"),
+            inverseJoinColumns = @JoinColumn(name = "category_id"))
+    @Builder.Default
+    private Set<Category> categories = new HashSet<>();
+
+    @ManyToMany
+    @JoinTable(name = "coupon_products", joinColumns = @JoinColumn(name = "coupon_id"),
+            inverseJoinColumns = @JoinColumn(name = "product_id"))
+    @Builder.Default
+    private Set<Product> products = new HashSet<>();
 
     @Column(name = "used_count", nullable = false)
     @Builder.Default
@@ -115,5 +137,11 @@ public class Coupon {
             discount = discount.min(maxDiscountAmount);
         }
         return discount.min(subtotal).max(BigDecimal.ZERO);
+    }
+
+    public boolean appliesTo(Product product) {
+        boolean unrestricted = categories.isEmpty() && products.isEmpty();
+        return unrestricted || products.stream().anyMatch(p -> p.getId().equals(product.getId()))
+                || categories.stream().anyMatch(c -> c.getId().equals(product.getCategory().getId()));
     }
 }

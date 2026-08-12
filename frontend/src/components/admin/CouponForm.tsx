@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { useSession } from "next-auth/react";
 import FormField from "@/components/ui/FormField";
 import Button from "@/components/ui/Button";
@@ -18,6 +18,10 @@ interface CouponFormValues {
   maxDiscountAmount: string;
   minOrderAmount: string;
   usageLimit: string;
+  perCustomerLimit: string;
+  firstOrderOnly: boolean;
+  categoryIds: string;
+  productIds: string;
   startsAt: string;
   expiresAt: string;
   isActive: boolean;
@@ -42,9 +46,9 @@ export default function CouponForm({ coupon }: { coupon?: Coupon }) {
   const [formError, setFormError] = useState<string | null>(null);
 
   const {
+    control,
     register,
     handleSubmit,
-    watch,
     formState: { errors, isSubmitting },
   } = useForm<CouponFormValues>({
     defaultValues: {
@@ -55,13 +59,17 @@ export default function CouponForm({ coupon }: { coupon?: Coupon }) {
       maxDiscountAmount: coupon?.maxDiscountAmount != null ? String(coupon.maxDiscountAmount) : "",
       minOrderAmount: coupon ? String(coupon.minOrderAmount) : "0",
       usageLimit: coupon?.usageLimit != null ? String(coupon.usageLimit) : "",
+      perCustomerLimit: coupon?.perCustomerLimit != null ? String(coupon.perCustomerLimit) : "",
+      firstOrderOnly: coupon?.firstOrderOnly ?? false,
+      categoryIds: coupon?.categoryIds.join(", ") ?? "",
+      productIds: coupon?.productIds.join(", ") ?? "",
       startsAt: toLocalInput(coupon?.startsAt ?? null),
       expiresAt: toLocalInput(coupon?.expiresAt ?? null),
       isActive: coupon?.isActive ?? true,
     },
   });
 
-  const discountType = watch("discountType");
+  const discountType = useWatch({ control, name: "discountType" });
 
   async function onSubmit(values: CouponFormValues) {
     setFormError(null);
@@ -82,6 +90,10 @@ export default function CouponForm({ coupon }: { coupon?: Coupon }) {
           : null,
       minOrderAmount: values.minOrderAmount ? Number(values.minOrderAmount) : 0,
       usageLimit: values.usageLimit ? Number(values.usageLimit) : null,
+      perCustomerLimit: values.perCustomerLimit ? Number(values.perCustomerLimit) : null,
+      firstOrderOnly: values.firstOrderOnly,
+      categoryIds: values.categoryIds.split(",").map(Number).filter(Number.isInteger),
+      productIds: values.productIds.split(",").map(Number).filter(Number.isInteger),
       startsAt: toIso(values.startsAt),
       expiresAt: toIso(values.expiresAt),
       isActive: values.isActive,
@@ -193,6 +205,22 @@ export default function CouponForm({ coupon }: { coupon?: Coupon }) {
             error={errors.usageLimit?.message}
             {...register("usageLimit")}
           />
+          <FormField
+            label="Số lượt tối đa cho mỗi khách — để trống nếu không giới hạn"
+            type="number"
+            min={1}
+            placeholder="VD: 1"
+            error={errors.perCustomerLimit?.message}
+            {...register("perCustomerLimit")}
+          />
+          <label className="flex cursor-pointer items-center gap-2">
+            <input type="checkbox" className="h-4 w-4" {...register("firstOrderOnly")} />
+            <span className="text-sm text-navy-800">Chỉ áp dụng cho đơn hàng đầu tiên</span>
+          </label>
+          <FormField label="ID danh mục áp dụng — phân cách bằng dấu phẩy" placeholder="VD: 1, 3"
+            error={errors.categoryIds?.message} {...register("categoryIds")} />
+          <FormField label="ID sản phẩm áp dụng — phân cách bằng dấu phẩy" placeholder="VD: 12, 15"
+            error={errors.productIds?.message} {...register("productIds")} />
           {coupon && (
             <p className="text-xs text-navy-500">
               Đã dùng: <span className="font-semibold text-navy-800">{coupon.usedCount}</span> lượt

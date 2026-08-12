@@ -10,6 +10,8 @@ import com.taphoa.shop.product.dto.AdminProductResponse;
 import com.taphoa.shop.product.dto.ProductDetailResponse;
 import com.taphoa.shop.product.dto.ProductRequest;
 import com.taphoa.shop.product.dto.ProductSummaryResponse;
+import com.taphoa.shop.inventory.InventoryMovementService;
+import com.taphoa.shop.inventory.InventoryMovementType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -28,6 +30,7 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final InventoryMovementService inventoryMovementService;
 
     @Transactional(readOnly = true)
     public PageResponse<ProductSummaryResponse> search(
@@ -104,7 +107,10 @@ public class ProductService {
         applyImages(product, request.images());
         validateSalePrice(product);
 
-        return ProductDetailResponse.from(productRepository.save(product));
+        Product saved = productRepository.save(product);
+        inventoryMovementService.record(saved, InventoryMovementType.INITIAL, 0, saved.getStockQuantity(),
+                "PRODUCT", String.valueOf(saved.getId()), null, "Tồn kho khởi tạo sản phẩm");
+        return ProductDetailResponse.from(saved);
     }
 
     @Transactional
@@ -125,6 +131,7 @@ public class ProductService {
             product.setCostPrice(request.costPrice());
         }
         product.setSku(StringUtils.hasText(request.sku()) ? request.sku() : null);
+        int stockBefore = product.getStockQuantity() == null ? 0 : product.getStockQuantity();
         product.setStockQuantity(request.stockQuantity());
         product.setUnit(request.unit());
         product.setCategory(category);
@@ -136,7 +143,11 @@ public class ProductService {
         applyImages(product, request.images());
         validateSalePrice(product);
 
-        return ProductDetailResponse.from(productRepository.save(product));
+        Product saved = productRepository.save(product);
+        inventoryMovementService.record(saved, InventoryMovementType.ADJUSTMENT,
+                stockBefore, saved.getStockQuantity(), "PRODUCT", String.valueOf(saved.getId()), null,
+                "Điều chỉnh từ biểu mẫu sản phẩm");
+        return ProductDetailResponse.from(saved);
     }
 
     @Transactional

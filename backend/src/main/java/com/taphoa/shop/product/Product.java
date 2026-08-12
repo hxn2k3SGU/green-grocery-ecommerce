@@ -58,6 +58,18 @@ public class Product {
     @Builder.Default
     private Integer stockQuantity = 0;
 
+    @Column(name = "min_stock_quantity", nullable = false)
+    @Builder.Default
+    private Integer minStockQuantity = 10;
+
+    @Column(name = "rating_average", nullable = false, precision = 3, scale = 2)
+    @Builder.Default
+    private BigDecimal ratingAverage = BigDecimal.ZERO;
+
+    @Column(name = "review_count", nullable = false)
+    @Builder.Default
+    private Integer reviewCount = 0;
+
     @Column(nullable = false, length = 30)
     @Builder.Default
     private String unit = "sản phẩm";

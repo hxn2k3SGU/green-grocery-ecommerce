@@ -3,11 +3,19 @@ package com.taphoa.shop.inventory;
 import com.taphoa.shop.common.PageResponse;
 import com.taphoa.shop.inventory.dto.InventoryItemResponse;
 import com.taphoa.shop.inventory.dto.InventorySummaryResponse;
+import com.taphoa.shop.inventory.dto.InventoryMovementResponse;
+import com.taphoa.shop.inventory.dto.InventoryAdjustmentRequest;
+import com.taphoa.shop.inventory.dto.InventoryThresholdRequest;
 import com.taphoa.shop.security.UserPrincipal;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -41,6 +49,31 @@ public class AdminInventoryController {
     @GetMapping("/summary")
     public InventorySummaryResponse summary(@AuthenticationPrincipal UserPrincipal principal) {
         return inventoryService.summary(isManager(principal));
+    }
+
+    @GetMapping("/movements")
+    public PageResponse<InventoryMovementResponse> movements(
+            @RequestParam(required = false) Long productId,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        return inventoryService.movements(productId, page, size);
+    }
+
+    @PostMapping("/{productId}/adjustments")
+    @PreAuthorize("hasRole('MANAGER')")
+    public InventoryItemResponse adjust(
+            @PathVariable Long productId,
+            @Valid @RequestBody InventoryAdjustmentRequest request,
+            @AuthenticationPrincipal UserPrincipal principal) {
+        return inventoryService.adjust(productId, request.newQuantity(), request.reason(), principal.getId());
+    }
+
+    @PatchMapping("/{productId}/threshold")
+    @PreAuthorize("hasRole('MANAGER')")
+    public InventoryItemResponse updateThreshold(
+            @PathVariable Long productId,
+            @Valid @RequestBody InventoryThresholdRequest request) {
+        return inventoryService.updateThreshold(productId, request.minStockQuantity());
     }
 
     private static boolean isManager(UserPrincipal principal) {

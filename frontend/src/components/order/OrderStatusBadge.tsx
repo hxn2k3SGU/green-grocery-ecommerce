@@ -25,17 +25,29 @@ export function OrderStatusBadge({ status }: { status: OrderStatus }) {
   );
 }
 
-const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+const PAYMENT_STATUS_LABEL: Partial<Record<PaymentStatus, string>> = {
   UNPAID: "Chưa thanh toán",
   PAID: "Đã thanh toán",
   FAILED: "Thanh toán thất bại",
 };
 
-const PAYMENT_STATUS_CLASS: Record<PaymentStatus, string> = {
+const PAYMENT_STATUS_CLASS: Partial<Record<PaymentStatus, string>> = {
   UNPAID: "bg-navy-100 text-navy-700",
   PAID: "bg-green-100 text-green-700",
   FAILED: "bg-red-100 text-red-700",
 };
+
+Object.assign(PAYMENT_STATUS_LABEL, {
+  EXPIRED: "Hết hạn thanh toán",
+  REFUND_PENDING: "Chờ hoàn tiền",
+});
+Object.assign(PAYMENT_STATUS_CLASS, {
+  EXPIRED: "bg-amber-100 text-amber-700",
+  REFUND_PENDING: "bg-purple-100 text-purple-700",
+});
+
+Object.assign(PAYMENT_STATUS_LABEL, { REFUNDED: "Đã hoàn tiền" });
+Object.assign(PAYMENT_STATUS_CLASS, { REFUNDED: "bg-green-100 text-green-700" });
 
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
   return (

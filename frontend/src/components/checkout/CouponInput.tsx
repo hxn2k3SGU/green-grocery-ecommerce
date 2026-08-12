@@ -10,6 +10,7 @@ import type { ValidatedCoupon } from "@/types";
 
 interface CouponInputProps {
   subtotal: number;
+  items: { productId: number; quantity: number }[];
   accessToken?: string;
   applied: ValidatedCoupon | null;
   onApplied: (coupon: ValidatedCoupon | null) => void;
@@ -18,6 +19,7 @@ interface CouponInputProps {
 
 export default function CouponInput({
   subtotal,
+  items,
   accessToken,
   applied,
   onApplied,
@@ -41,7 +43,7 @@ export default function CouponInput({
     setError(null);
     setChecking(true);
     try {
-      const result = await validateCoupon({ code: trimmed, subtotal }, accessToken);
+      const result = await validateCoupon({ code: trimmed, subtotal, items }, accessToken);
       onApplied(result);
       setCode("");
     } catch (e) {

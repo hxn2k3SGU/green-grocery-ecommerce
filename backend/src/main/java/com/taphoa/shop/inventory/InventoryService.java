@@ -3,8 +3,12 @@ package com.taphoa.shop.inventory;
 import com.taphoa.shop.common.PageResponse;
 import com.taphoa.shop.inventory.dto.InventoryItemResponse;
 import com.taphoa.shop.inventory.dto.InventorySummaryResponse;
+import com.taphoa.shop.inventory.dto.InventoryMovementResponse;
+import com.taphoa.shop.common.exception.BadRequestException;
+import com.taphoa.shop.common.exception.ResourceNotFoundException;
 import com.taphoa.shop.product.Product;
 import com.taphoa.shop.product.ProductRepository;
+import com.taphoa.shop.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -22,6 +26,8 @@ import java.util.List;
 public class InventoryService {
 
     private final ProductRepository productRepository;
+    private final InventoryMovementRepository movementRepository;
+    private final UserRepository userRepository;
 
     /**
      * Bảng tồn kho.
@@ -38,7 +44,7 @@ public class InventoryService {
         String search = StringUtils.hasText(keyword) ? keyword.trim() : "";
 
         Page<Product> result = lowStockOnly
-                ? productRepository.findLowStock(search, InventoryItemResponse.LOW_STOCK_THRESHOLD, pageable)
+                ? productRepository.findLowStock(search, pageable)
                 : productRepository.findForInventory(search, pageable);
 
         return PageResponse.of(result.map(product -> InventoryItemResponse.from(product, includeCost)));
@@ -59,7 +65,7 @@ public class InventoryService {
 
             if (stock <= 0) {
                 outOfStock++;
-            } else if (stock <= InventoryItemResponse.LOW_STOCK_THRESHOLD) {
+            } else if (stock <= (product.getMinStockQuantity() == null ? 10 : product.getMinStockQuantity())) {
                 lowStock++;
             }
 
@@ -76,5 +82,39 @@ public class InventoryService {
                 totalQuantity,
                 includeValue ? totalValue : null
         );
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<InventoryMovementResponse> movements(Long productId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
+        Page<InventoryMovement> result = productId == null
+                ? movementRepository.findAll(pageable)
+                : movementRepository.findByProductId(productId, pageable);
+        return PageResponse.of(result.map(InventoryMovementResponse::from));
+    }
+
+    @Transactional
+    public InventoryItemResponse adjust(Long productId, int newQuantity, String reason, Long actorId) {
+        Product product = productRepository.findAllByIdForUpdate(List.of(productId)).stream().findFirst()
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
+        int before = product.getStockQuantity() == null ? 0 : product.getStockQuantity();
+        int delta = newQuantity - before;
+        if (delta == 0) throw new BadRequestException("Số lượng mới không thay đổi");
+        product.setStockQuantity(newQuantity);
+        productRepository.save(product);
+        movementRepository.save(InventoryMovement.builder()
+                .product(product).movementType(InventoryMovementType.ADJUSTMENT)
+                .quantityDelta(delta).stockBefore(before).stockAfter(newQuantity)
+                .referenceType("MANUAL").actor(userRepository.getReferenceById(actorId))
+                .reason(reason.trim()).build());
+        return InventoryItemResponse.from(product, true);
+    }
+
+    @Transactional
+    public InventoryItemResponse updateThreshold(Long productId, int threshold) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
+        product.setMinStockQuantity(threshold);
+        return InventoryItemResponse.from(productRepository.save(product), true);
     }
 }

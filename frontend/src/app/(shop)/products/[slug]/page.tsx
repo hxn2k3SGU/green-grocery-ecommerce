@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ApiError } from "@/lib/api";
-import { getProductBySlug } from "@/lib/products";
+import { getProductBySlug, getProductReviews } from "@/lib/products";
+import { auth } from "@/auth";
+import { ProductReviews } from "@/components/product/ProductReviews";
 import { formatCurrency } from "@/lib/utils";
 import ProductGallery from "@/components/product/ProductGallery";
 import AddToCartForm from "@/components/product/AddToCartForm";
@@ -38,6 +40,7 @@ export async function generateMetadata({ params }: ProductDetailPageProps): Prom
 export default async function ProductDetailPage({ params }: ProductDetailPageProps) {
   const { slug } = await params;
   const product = await loadProduct(slug);
+  const [reviewPage, session] = await Promise.all([getProductReviews(product.id), auth()]);
 
   const hasDiscount = product.salePrice != null && product.salePrice < product.price;
 
@@ -100,6 +103,8 @@ export default async function ProductDetailPage({ params }: ProductDetailPagePro
           )}
         </div>
       </div>
+      <ProductReviews productId={product.id} average={product.ratingAverage} count={product.reviewCount}
+        reviews={reviewPage.items} token={session?.accessToken} />
     </div>
   );
 }
