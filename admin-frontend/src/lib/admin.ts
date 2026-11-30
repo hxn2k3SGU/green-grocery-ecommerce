@@ -1,7 +1,7 @@
 import { apiFetch, buildQueryString } from "@/lib/api";
 import type { AdminProduct, Category, DashboardStats, Order, OrderStatus, OrderStatusHistory, PageResponse, PaymentTransaction, ProductDetail, PaymentRefund, Shipment, Invoice } from "@/types";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080/api";
+import { API_BASE_URL as API_BASE } from "@/lib/config";
 
 export interface ProductPayload {
   name: string;

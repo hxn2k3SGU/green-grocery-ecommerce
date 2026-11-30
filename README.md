@@ -1,17 +1,20 @@
 # Tạp Hóa Xanh Online
 
-Website bán hàng tạp hóa: Next.js (App Router) + Tailwind CSS ở frontend, Spring Boot REST API ở backend, PostgreSQL, thanh toán VNPay, đăng nhập qua NextAuth.js (Auth.js v5).
+Hệ thống bán hàng tạp hóa gồm **hai website riêng biệt** dùng chung một backend: web khách hàng và web quản trị (admin + nhân viên). Next.js (App Router) + Tailwind CSS ở frontend, Spring Boot REST API ở backend, PostgreSQL, thanh toán VNPay, đăng nhập qua NextAuth.js (Auth.js v5).
 
 ## Cấu trúc dự án
 
 ```
 INTERN1/
-├── frontend/          Next.js 16 + TypeScript + Tailwind CSS v4
-├── backend/            Spring Boot 3.4 (Java 21) REST API
+├── frontend/           Web KHÁCH HÀNG — Next.js 16, cổng 3000
+├── admin-frontend/     Web QUẢN TRỊ (admin + nhân viên) — Next.js 16, cổng 3001
+├── backend/            Spring Boot 3.4 (Java 21) REST API, cổng 8080
 ├── docker-compose.yml  PostgreSQL (+ pgAdmin tùy chọn)
 ├── ARCHITECTURE.md      Quy ước phân lớp và phụ thuộc giữa các tầng
 └── README.md
 ```
+
+Hai web frontend là hai ứng dụng Next.js độc lập (mỗi bên tự `npm install`, tự chạy, tự build). Phiên đăng nhập của hai web **tách biệt hoàn toàn** — cookie của web quản trị dùng tên riêng (`taphoa-admin.*`) nên đăng nhập bên này không ảnh hưởng bên kia.
 
 Chi tiết cách tổ chức backend, frontend và database xem tại [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -49,20 +52,45 @@ Backend chạy ở http://localhost:8080. Flyway sẽ tự động tạo schema 
 
 > Spring Boot **không** tự nạp file `.env`. Trên Windows, cách nhanh nhất là nạp `backend/.env.example` (sau khi điền giá trị) vào phiên PowerShell hiện tại — câu lệnh có sẵn ở đầu file đó — rồi mới chạy `./mvnw spring-boot:run` trong cùng cửa sổ terminal.
 
-### 3. Chạy Frontend (Next.js)
+### 3. Chạy web khách hàng (cổng 3000)
 
 ```bash
 cd frontend
-cp .env.local.example .env.local   # rồi điền AUTH_SECRET (npx auth secret)
 npm install
 npm run dev
 ```
 
-Frontend chạy ở http://localhost:3000. Nếu muốn bật nút "Đăng nhập bằng Google", điền thêm `AUTH_GOOGLE_ID` và `AUTH_GOOGLE_SECRET` vào `.env.local` — xem mục [Cấu hình đăng nhập bằng Google](#cấu-hình-đăng-nhập-bằng-google). Mỗi lần sửa `.env.local` phải **tắt và chạy lại** `npm run dev` thì biến mới có hiệu lực.
+Tạo `frontend/.env.local` với nội dung tối thiểu:
+
+```bash
+AUTH_SECRET=<chạy: npx auth secret>
+NEXT_PUBLIC_API_URL=http://localhost:8080/api
+NEXT_PUBLIC_ADMIN_URL=http://localhost:3001
+```
+
+Web khách chạy ở http://localhost:3000. Nếu muốn bật nút "Đăng nhập bằng Google", điền thêm `AUTH_GOOGLE_ID` và `AUTH_GOOGLE_SECRET` vào `.env.local` — xem mục [Cấu hình đăng nhập bằng Google](#cấu-hình-đăng-nhập-bằng-google). Mỗi lần sửa `.env.local` phải **tắt và chạy lại** `npm run dev` thì biến mới có hiệu lực.
+
+### 4. Chạy web quản trị (cổng 3001)
+
+```bash
+cd admin-frontend
+npm install
+npm run dev
+```
+
+Tạo `admin-frontend/.env.local` với nội dung tối thiểu:
+
+```bash
+AUTH_SECRET=<chạy: npx auth secret — nên khác với web khách>
+NEXT_PUBLIC_API_URL=http://localhost:8080/api
+NEXT_PUBLIC_SITE_URL=http://localhost:3001
+```
+
+Web quản trị chạy ở http://localhost:3001 — mở trang gốc sẽ tự chuyển về `/admin/login`.
 
 ### Tài khoản mặc định
 
-Khi backend khởi động lần đầu, hai tài khoản khu quản trị được tạo sẵn. Cả hai đăng nhập tại **http://localhost:3000/admin/login** (cửa riêng, không dùng chung form đăng nhập của khách):
+Khi backend khởi động lần đầu, hai tài khoản khu quản trị được tạo sẵn. Cả hai đăng nhập tại **http://localhost:3001/admin/login** (web quản trị riêng, không dùng chung form đăng nhập của khách):
 
 | Vai trò | Tài khoản | Vào thẳng trang |
 | --- | --- | --- |
@@ -103,7 +131,7 @@ Muốn cho quản lý làm được cả việc của nhân viên thì sửa m�
 .requestMatchers("/api/admin/pos/**", "/api/admin/orders/**").hasAnyRole("STAFF", "MANAGER")
 ```
 
-rồi bỏ hai đường dẫn tương ứng khỏi `MANAGER_ONLY_PREFIXES`... thực ra là khỏi `STAFF_ONLY_PREFIXES` trong `frontend/src/proxy.ts`, và thêm `"MANAGER"` vào `roles` của hai mục menu trong `AdminSidebar.tsx`.
+rồi bỏ hai đường dẫn tương ứng khỏi `STAFF_ONLY_PREFIXES` trong `admin-frontend/src/proxy.ts`, và thêm `"MANAGER"` vào `roles` của hai mục menu trong `AdminSidebar.tsx`.
 
 ## Cấu hình đăng nhập bằng Google
 
@@ -315,5 +343,6 @@ Tất cả request còn lại (đặt hàng, xem đơn, thao tác quản trị..
 ## Kiểm thử
 
 - Backend: `cd backend && ./mvnw clean package` (build production JAR).
-- Frontend: `cd frontend && npm run build` (build production, kiểm tra type-check + lint tự động).
+- Web khách hàng: `cd frontend && npm run build` (build production, kiểm tra type-check + lint tự động).
+- Web quản trị: `cd admin-frontend && npm run build`.
 - Đã kiểm thử thủ công toàn bộ luồng: đăng ký/đăng nhập, lọc & tìm sản phẩm, giỏ hàng, checkout COD + VNPay (chữ ký HMAC-SHA512, xác thực callback), lịch sử đơn hàng, và toàn bộ CRUD trang quản trị — bao gồm cả responsive trên mobile viewport.

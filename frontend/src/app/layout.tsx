@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro } from "next/font/google";
 import Providers from "@/components/Providers";
+import { SITE_URL } from "@/lib/config";
 import "./globals.css";
 
 const beVietnamPro = Be_Vietnam_Pro({
@@ -10,7 +11,7 @@ const beVietnamPro = Be_Vietnam_Pro({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Tạp Hóa Xanh Online | Cửa hàng tạp hóa trực tuyến",
     template: "%s | Tạp Hóa Xanh Online",

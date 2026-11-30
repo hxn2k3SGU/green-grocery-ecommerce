@@ -41,7 +41,8 @@ spring:
 
 app:
   cors:
-    allowed-origins: ${TAPHOA_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+# Hai origin: web khách hàng (3000) và web quản trị (3001) — hai ứng dụng Next.js riêng.
+    allowed-origins: ${TAPHOA_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:3001}
   jwt:
     # KHÔNG đặt giá trị mặc định ở đây: chuỗi bí mật nằm trong mã nguồn đồng nghĩa ai đọc được
     # repo cũng tự ký được token giả mạo quản trị viên. Để trống thì JwtService sinh khoá ngẫu
@@ -73,7 +74,8 @@ app:
     hash-secret: ${TAPHOA_VNPAY_HASH_SECRET:}
     pay-url: ${TAPHOA_VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
     return-url: ${TAPHOA_VNPAY_RETURN_URL:http://localhost:3000/checkout/vnpay-return}
-    pos-return-url: ${TAPHOA_VNPAY_POS_RETURN_URL:http://localhost:3000/admin/pos/vnpay-return}
+# Màn hình POS nằm bên web quản trị (cổng 3001).
+    pos-return-url: ${TAPHOA_VNPAY_POS_RETURN_URL:http://localhost:3001/admin/pos/vnpay-return}
     refund-url: ${TAPHOA_VNPAY_REFUND_URL:https://sandbox.vnpayment.vn/merchant_webapi/api/transaction}
     ipn-url: ${TAPHOA_VNPAY_IPN_URL:http://localhost:8080/api/payments/vnpay/ipn}
 

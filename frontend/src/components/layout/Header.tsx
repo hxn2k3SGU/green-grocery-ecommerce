@@ -8,6 +8,7 @@ import { cartTotalItems, useCartStore } from "@/store/cartStore";
 import { useHasMounted } from "@/hooks/useHasMounted";
 import UserMenu from "@/components/layout/UserMenu";
 import { isBackOffice, type UserRole } from "@/types";
+import { adminUrl } from "@/lib/config";
 
 const NAV_LINKS = [
   { href: "/", label: "Trang chủ" },
@@ -26,7 +27,7 @@ export default function Header({ role }: { role?: UserRole }) {
     ? [
         { href: "/", label: "Trang chủ" },
         { href: "/products", label: "Sản phẩm" },
-        { href: "/admin/orders", label: "Quản lý đơn hàng" },
+        { href: adminUrl("/admin/orders"), label: "Quản lý đơn hàng" },
       ]
     : NAV_LINKS;
 

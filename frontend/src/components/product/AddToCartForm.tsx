@@ -7,6 +7,7 @@ import { CheckCircle2, Minus, Plus, ShoppingCart } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { useCartStore } from "@/store/cartStore";
 import { isBackOffice, type ProductDetail } from "@/types";
+import { adminUrl } from "@/lib/config";
 
 export default function AddToCartForm({ product }: { product: ProductDetail }) {
   const { data: session, status: sessionStatus } = useSession();
@@ -56,7 +57,7 @@ export default function AddToCartForm({ product }: { product: ProductDetail }) {
             ? "Hãy dùng khu quản lý để vận hành cửa hàng."
             : "Hãy dùng chức năng bán hàng tại quầy để lập đơn cho khách."}
         </p>
-        <Link href={isManager ? "/admin/products" : "/admin/pos"} className="mt-3 inline-block">
+        <Link href={isManager ? adminUrl("/admin/products") : adminUrl("/admin/pos")} className="mt-3 inline-block">
           <Button variant="outline" size="sm">
             {isManager ? "Về khu quản lý" : "Bán hàng tại quầy"}
           </Button>

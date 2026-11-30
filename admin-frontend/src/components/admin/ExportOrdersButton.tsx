@@ -1,8 +1,9 @@
 "use client";
+import { API_BASE_URL } from "@/lib/config";
+
 export function ExportOrdersButton({ token }: { token: string }) {
   async function download() {
-    const base=process.env.NEXT_PUBLIC_API_URL??"http://localhost:8080/api";
-    const response=await fetch(`${base}/admin/exports/orders.csv`,{headers:{Authorization:`Bearer ${token}`}});
+    const response=await fetch(`${API_BASE_URL}/admin/exports/orders.csv`,{headers:{Authorization:`Bearer ${token}`}});
     if(!response.ok)return alert("Không thể xuất dữ liệu");
     const url=URL.createObjectURL(await response.blob()); const link=document.createElement("a"); link.href=url; link.download="orders.csv"; link.click(); URL.revokeObjectURL(url);
   }

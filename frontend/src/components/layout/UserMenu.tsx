@@ -5,6 +5,7 @@ import { useState } from "react";
 import { signOut, useSession } from "next-auth/react";
 import { LayoutDashboard, LogOut, Package, User, UserCog } from "lucide-react";
 import { isBackOffice } from "@/types";
+import { adminUrl } from "@/lib/config";
 
 export default function UserMenu() {
   const { data: session, status } = useSession();
@@ -52,7 +53,7 @@ export default function UserMenu() {
             </Link>
 
             <Link
-              href={backOffice ? "/admin/orders" : "/orders"}
+              href={backOffice ? adminUrl("/admin/orders") : "/orders"}
               onClick={() => setOpen(false)}
               className="flex items-center gap-2 px-4 py-2 text-sm text-navy-700 hover:bg-navy-50"
             >
@@ -61,7 +62,7 @@ export default function UserMenu() {
 
             {isBackOffice(session.user.role) && (
               <Link
-                href={session.user.role === "MANAGER" ? "/admin/stats" : "/admin/pos"}
+                href={session.user.role === "MANAGER" ? adminUrl("/admin/stats") : adminUrl("/admin/pos")}
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-2 px-4 py-2 text-sm text-navy-700 hover:bg-navy-50"
               >

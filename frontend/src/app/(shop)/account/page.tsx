@@ -8,6 +8,7 @@ import ProfileForm from "@/components/account/ProfileForm";
 import ChangePasswordForm from "@/components/account/ChangePasswordForm";
 import { getNotifications, getSessions } from "@/lib/security";
 import { SecurityAndNotifications } from "@/components/account/SecurityAndNotifications";
+import { adminUrl } from "@/lib/config";
 
 export const metadata: Metadata = { title: "Tài khoản của tôi" };
 
@@ -71,7 +72,7 @@ export default async function AccountPage() {
         </dl>
 
         <Link
-          href={profile.role === "CUSTOMER" ? "/orders" : "/admin/orders"}
+          href={profile.role === "CUSTOMER" ? "/orders" : adminUrl("/admin/orders")}
           className="mt-5 inline-block text-sm font-medium text-gold-400 hover:text-gold-300"
         >
           {profile.role === "CUSTOMER" ? "Xem lịch sử đơn hàng" : "Quản lý đơn hàng"} &rarr;

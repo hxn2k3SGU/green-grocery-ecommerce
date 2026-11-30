@@ -1,10 +1,18 @@
-# Frontend (Next.js)
+# Frontend (Next.js) — web khách hàng
 frontend/node_modules/
 frontend/.next/
 frontend/out/
 frontend/.env.local
 frontend/.env*.local
 frontend/next-env.d.ts
+
+# Admin frontend (Next.js) — web quản trị
+admin-frontend/node_modules/
+admin-frontend/.next/
+admin-frontend/out/
+admin-frontend/.env.local
+admin-frontend/.env*.local
+admin-frontend/next-env.d.ts
 
 # Backend (Spring Boot / Maven)
 backend/target/

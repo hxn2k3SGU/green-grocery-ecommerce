@@ -13,6 +13,7 @@ import CouponInput from "@/components/checkout/CouponInput";
 import { ApiError } from "@/lib/api";
 import { isBackOffice, type ValidatedCoupon } from "@/types";
 import { createOrder } from "@/lib/orders";
+import { adminUrl } from "@/lib/config";
 import { createVnpayPaymentUrl } from "@/lib/payments";
 import { cartTotalPrice, useCartStore } from "@/store/cartStore";
 import { useHasMounted } from "@/hooks/useHasMounted";
@@ -60,7 +61,7 @@ export default function CheckoutPage() {
   async function onSubmit(values: CheckoutFormValues) {
     if (isBackOffice(session?.user.role)) {
       setSubmitError("Tài khoản nội bộ không được phép đặt hàng online.");
-      router.replace(session?.user.role === "MANAGER" ? "/admin/stats" : "/admin/pos");
+      window.location.assign(adminUrl(session?.user.role === "MANAGER" ? "/admin/stats" : "/admin/pos"));
       return;
     }
     if (!session?.accessToken) {
