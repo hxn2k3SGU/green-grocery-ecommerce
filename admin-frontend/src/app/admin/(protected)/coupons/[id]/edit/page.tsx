@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { auth } from "@/auth";
 import { ApiError } from "@/lib/api";
 import { getAdminCouponById } from "@/lib/coupons";
+import { getCategories } from "@/lib/categories";
 import CouponForm from "@/components/admin/CouponForm";
 
 export const metadata: Metadata = { title: "Sửa mã khuyến mãi" };
@@ -14,6 +15,7 @@ export default async function EditCouponPage({ params }: { params: Promise<{ id:
   const session = await auth();
   if (!session?.accessToken) return null;
 
+  const categories = await getCategories().catch(() => []);
   let coupon;
   try {
     coupon = await getAdminCouponById(id, session.accessToken);
@@ -35,7 +37,7 @@ export default async function EditCouponPage({ params }: { params: Promise<{ id:
       <h1 className="mb-6 text-xl font-bold text-navy-900">
         Sửa mã <span className="font-mono">{coupon.code}</span>
       </h1>
-      <CouponForm coupon={coupon} />
+      <CouponForm coupon={coupon} categories={categories} />
     </div>
   );
 }

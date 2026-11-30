@@ -1,14 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useSession } from "next-auth/react";
+import { ChevronDown, X } from "lucide-react";
 import FormField from "@/components/ui/FormField";
 import Button from "@/components/ui/Button";
 import { ApiError } from "@/lib/api";
 import { createCoupon, updateCoupon, type CouponPayload } from "@/lib/coupons";
-import type { Coupon } from "@/types";
+import { cn } from "@/lib/utils";
+import type { Category, Coupon } from "@/types";
 
 interface CouponFormValues {
   code: string;
@@ -20,11 +22,108 @@ interface CouponFormValues {
   usageLimit: string;
   perCustomerLimit: string;
   firstOrderOnly: boolean;
-  categoryIds: string;
   productIds: string;
   startsAt: string;
   expiresAt: string;
   isActive: boolean;
+}
+
+/** Dropdown đa chọn danh mục: bấm mở danh sách, tick từng danh mục theo TÊN. */
+function CategoryMultiSelect({
+  categories,
+  selected,
+  onChange,
+}: {
+  categories: Category[];
+  selected: number[];
+  onChange: (ids: number[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  // Bấm ra ngoài thì đóng panel.
+  useEffect(() => {
+    if (!open) return;
+    function onClickOutside(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [open]);
+
+  function toggle(id: number) {
+    onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  }
+
+  const selectedNames = categories.filter((c) => selected.includes(c.id)).map((c) => c.name);
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <label className="mb-1.5 block text-sm font-medium text-navy-800">
+        Danh mục áp dụng — bỏ trống là áp dụng cho mọi sản phẩm
+      </label>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-navy-200 px-3 py-2.5 text-left text-sm text-navy-900 focus:border-navy-400 focus:outline-none focus:ring-2 focus:ring-navy-100"
+      >
+        <span className={cn("truncate", selectedNames.length === 0 && "text-navy-400")}>
+          {selectedNames.length === 0 ? "Tất cả danh mục" : selectedNames.join(", ")}
+        </span>
+        <ChevronDown className={cn("h-4 w-4 shrink-0 text-navy-500 transition-transform", open && "rotate-180")} />
+      </button>
+
+      {open && (
+        <div
+          role="listbox"
+          className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-navy-200 bg-white py-1 shadow-lg"
+        >
+          {categories.length === 0 && (
+            <p className="px-3 py-2 text-sm text-navy-500">Không tải được danh mục</p>
+          )}
+          {categories.map((c) => (
+            <label
+              key={c.id}
+              className="flex cursor-pointer items-center gap-2.5 px-3 py-2 text-sm text-navy-800 hover:bg-navy-50"
+            >
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={selected.includes(c.id)}
+                onChange={() => toggle(c.id)}
+              />
+              {c.name}
+            </label>
+          ))}
+        </div>
+      )}
+
+      {selectedNames.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {categories
+            .filter((c) => selected.includes(c.id))
+            .map((c) => (
+              <span
+                key={c.id}
+                className="inline-flex items-center gap-1 rounded-full bg-navy-50 px-2.5 py-1 text-xs font-medium text-navy-800"
+              >
+                {c.name}
+                <button
+                  type="button"
+                  aria-label={`Bỏ chọn ${c.name}`}
+                  onClick={() => toggle(c.id)}
+                  className="text-navy-400 hover:text-red-600"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** ISO 8601 -> chuỗi cho input[type=datetime-local] theo giờ máy người dùng. */
@@ -40,10 +139,11 @@ function toIso(local: string): string | null {
   return local ? new Date(local).toISOString() : null;
 }
 
-export default function CouponForm({ coupon }: { coupon?: Coupon }) {
+export default function CouponForm({ coupon, categories }: { coupon?: Coupon; categories: Category[] }) {
   const router = useRouter();
   const { data: session } = useSession();
   const [formError, setFormError] = useState<string | null>(null);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>(coupon?.categoryIds ?? []);
 
   const {
     control,
@@ -61,7 +161,6 @@ export default function CouponForm({ coupon }: { coupon?: Coupon }) {
       usageLimit: coupon?.usageLimit != null ? String(coupon.usageLimit) : "",
       perCustomerLimit: coupon?.perCustomerLimit != null ? String(coupon.perCustomerLimit) : "",
       firstOrderOnly: coupon?.firstOrderOnly ?? false,
-      categoryIds: coupon?.categoryIds.join(", ") ?? "",
       productIds: coupon?.productIds.join(", ") ?? "",
       startsAt: toLocalInput(coupon?.startsAt ?? null),
       expiresAt: toLocalInput(coupon?.expiresAt ?? null),
@@ -92,7 +191,7 @@ export default function CouponForm({ coupon }: { coupon?: Coupon }) {
       usageLimit: values.usageLimit ? Number(values.usageLimit) : null,
       perCustomerLimit: values.perCustomerLimit ? Number(values.perCustomerLimit) : null,
       firstOrderOnly: values.firstOrderOnly,
-      categoryIds: values.categoryIds.split(",").map(Number).filter(Number.isInteger),
+      categoryIds: selectedCategoryIds,
       productIds: values.productIds.split(",").map(Number).filter(Number.isInteger),
       startsAt: toIso(values.startsAt),
       expiresAt: toIso(values.expiresAt),
@@ -217,8 +316,11 @@ export default function CouponForm({ coupon }: { coupon?: Coupon }) {
             <input type="checkbox" className="h-4 w-4" {...register("firstOrderOnly")} />
             <span className="text-sm text-navy-800">Chỉ áp dụng cho đơn hàng đầu tiên</span>
           </label>
-          <FormField label="ID danh mục áp dụng — phân cách bằng dấu phẩy" placeholder="VD: 1, 3"
-            error={errors.categoryIds?.message} {...register("categoryIds")} />
+          <CategoryMultiSelect
+            categories={categories}
+            selected={selectedCategoryIds}
+            onChange={setSelectedCategoryIds}
+          />
           <FormField label="ID sản phẩm áp dụng — phân cách bằng dấu phẩy" placeholder="VD: 12, 15"
             error={errors.productIds?.message} {...register("productIds")} />
           {coupon && (
