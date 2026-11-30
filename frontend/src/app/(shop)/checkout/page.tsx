@@ -6,7 +6,7 @@ import { useSession } from "next-auth/react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Image from "next/image";
-import { Banknote, Landmark } from "lucide-react";
+import { Banknote, Landmark, Minus, Plus, Trash2 } from "lucide-react";
 import FormField from "@/components/ui/FormField";
 import Button from "@/components/ui/Button";
 import CouponInput from "@/components/checkout/CouponInput";
@@ -29,6 +29,8 @@ export default function CheckoutPage() {
   const mounted = useHasMounted();
   const items = useCartStore((state) => state.items);
   const clearCart = useCartStore((state) => state.clear);
+  const updateQuantity = useCartStore((state) => state.updateQuantity);
+  const removeItem = useCartStore((state) => state.removeItem);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [coupon, setCoupon] = useState<ValidatedCoupon | null>(null);
@@ -57,6 +59,20 @@ export default function CheckoutPage() {
   }, [mounted, items.length, orderPlaced, router]);
 
   const paymentMethod = useWatch({ control, name: "paymentMethod" });
+
+  /**
+   * Đổi giỏ hàng thì mã khuyến mãi đã áp không còn đúng nữa (số tiền giảm được
+   * máy chủ tính theo giỏ cũ) — hủy để khách bấm Áp dụng lại với giỏ mới.
+   */
+  function changeQuantity(productId: number, next: number) {
+    updateQuantity(productId, next);
+    if (coupon) setCoupon(null);
+  }
+
+  function handleRemoveItem(productId: number) {
+    removeItem(productId);
+    if (coupon) setCoupon(null);
+  }
 
   async function onSubmit(values: CheckoutFormValues) {
     if (isBackOffice(session?.user.role)) {
@@ -196,7 +212,7 @@ export default function CheckoutPage() {
 
         <aside className="h-fit rounded-xl border border-navy-100 p-5">
           <h2 className="mb-4 text-sm font-semibold text-navy-900">Đơn hàng ({items.length} sản phẩm)</h2>
-          <div className="max-h-64 space-y-3 overflow-y-auto">
+          <div className="max-h-80 space-y-3 overflow-y-auto">
             {items.map((item) => (
               <div key={item.productId} className="flex items-center gap-3">
                 <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-navy-50">
@@ -210,11 +226,44 @@ export default function CheckoutPage() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="line-clamp-1 text-xs font-medium text-navy-900">{item.name}</p>
-                  <p className="text-xs text-navy-500">SL: {item.quantity}</p>
+                  <div className="mt-1 flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label={`Giảm số lượng ${item.name}`}
+                      onClick={() => changeQuantity(item.productId, item.quantity - 1)}
+                      disabled={item.quantity <= 1 || isSubmitting}
+                      className="rounded border border-navy-200 p-1 text-navy-700 hover:bg-navy-50 disabled:opacity-40"
+                    >
+                      <Minus className="h-3 w-3" />
+                    </button>
+                    <span className="w-7 text-center text-xs font-medium tabular-nums text-navy-900">
+                      {item.quantity}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label={`Tăng số lượng ${item.name}`}
+                      onClick={() => changeQuantity(item.productId, item.quantity + 1)}
+                      disabled={item.quantity >= item.stockQuantity || isSubmitting}
+                      className="rounded border border-navy-200 p-1 text-navy-700 hover:bg-navy-50 disabled:opacity-40"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
                 </div>
-                <p className="shrink-0 text-xs font-semibold text-navy-900">
-                  {formatCurrency((item.salePrice ?? item.price) * item.quantity)}
-                </p>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <p className="text-xs font-semibold text-navy-900">
+                    {formatCurrency((item.salePrice ?? item.price) * item.quantity)}
+                  </p>
+                  <button
+                    type="button"
+                    aria-label={`Xóa ${item.name} khỏi đơn`}
+                    onClick={() => handleRemoveItem(item.productId)}
+                    disabled={isSubmitting}
+                    className="rounded p-1 text-navy-400 transition-colors hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
