@@ -2,17 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { CheckCircle2, Minus, Plus, ShoppingCart } from "lucide-react";
+import { CheckCircle2, Minus, Plus, ShoppingCart, Zap } from "lucide-react";
 import Button from "@/components/ui/Button";
 import { useCartStore } from "@/store/cartStore";
 import { isBackOffice, type ProductDetail } from "@/types";
 import { adminUrl } from "@/lib/config";
 
 export default function AddToCartForm({ product }: { product: ProductDetail }) {
+  const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
   const [quantity, setQuantity] = useState(1);
   const [added, setAdded] = useState(false);
+  const [buying, setBuying] = useState(false);
   const addItem = useCartStore((state) => state.addItem);
   const outOfStock = product.stockQuantity <= 0;
 
@@ -22,7 +25,7 @@ export default function AddToCartForm({ product }: { product: ProductDetail }) {
     return () => clearTimeout(timer);
   }, [added]);
 
-  function handleAdd() {
+  function addToCart() {
     addItem(
       {
         productId: product.id,
@@ -36,7 +39,20 @@ export default function AddToCartForm({ product }: { product: ProductDetail }) {
       },
       quantity
     );
+  }
+
+  function handleAdd() {
+    addToCart();
     setAdded(true);
+  }
+
+  /** Mua ngay: thêm vào giỏ rồi đi thẳng tới trang thanh toán. */
+  function handleBuyNow() {
+    addToCart();
+    setBuying(true);
+    // Chưa đăng nhập thì proxy sẽ tự đưa qua /login kèm callbackUrl=/checkout,
+    // đăng nhập xong quay lại thanh toán — giỏ hàng vẫn còn vì lưu ở localStorage.
+    router.push("/checkout");
   }
 
   if (sessionStatus === "loading") {
@@ -98,9 +114,14 @@ export default function AddToCartForm({ product }: { product: ProductDetail }) {
         </button>
       </div>
 
-      <Button variant="gold" size="lg" onClick={handleAdd} className="w-full sm:w-auto">
+      <Button variant="gold" size="lg" onClick={handleAdd} disabled={buying} className="w-full sm:w-auto">
         {added ? <CheckCircle2 className="h-5 w-5" /> : <ShoppingCart className="h-5 w-5" />}
         {added ? "Đã thêm vào giỏ" : "Thêm vào giỏ hàng"}
+      </Button>
+
+      <Button variant="primary" size="lg" onClick={handleBuyNow} isLoading={buying} className="w-full sm:w-auto">
+        {!buying && <Zap className="h-5 w-5" />}
+        {buying ? "Đang chuyển tới thanh toán..." : "Mua ngay"}
       </Button>
     </div>
   );
