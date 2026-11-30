@@ -9,8 +9,15 @@ import FormField from "@/components/ui/FormField";
 import Button from "@/components/ui/Button";
 import { ApiError } from "@/lib/api";
 import { createCoupon, updateCoupon, type CouponPayload } from "@/lib/coupons";
+import { getAdminProducts } from "@/lib/admin";
 import { cn } from "@/lib/utils";
 import type { Category, Coupon } from "@/types";
+
+/** Thông tin tối thiểu của một sản phẩm đã chọn — đủ để hiển thị chip và gửi ID. */
+export interface SelectedProduct {
+  id: number;
+  name: string;
+}
 
 interface CouponFormValues {
   code: string;
@@ -22,10 +29,131 @@ interface CouponFormValues {
   usageLimit: string;
   perCustomerLimit: string;
   firstOrderOnly: boolean;
-  productIds: string;
   startsAt: string;
   expiresAt: string;
   isActive: boolean;
+}
+
+/**
+ * Ô tìm kiếm sản phẩm theo TÊN: gõ để tìm (debounce 300ms), bấm gợi ý để thêm,
+ * sản phẩm đã chọn hiện thành chip có nút bỏ. Không cần nhớ ID nữa.
+ */
+function ProductSearchSelect({
+  accessToken,
+  selected,
+  onChange,
+}: {
+  accessToken?: string;
+  selected: SelectedProduct[];
+  onChange: (products: SelectedProduct[]) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [suggestions, setSuggestions] = useState<SelectedProduct[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onClickOutside(e: MouseEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [open]);
+
+  // Debounce: chỉ gọi API sau khi ngừng gõ 300ms.
+  useEffect(() => {
+    const q = query.trim();
+    if (!accessToken || q.length < 2) {
+      setSuggestions([]);
+      return;
+    }
+    setSearching(true);
+    const timer = setTimeout(async () => {
+      try {
+        const page = await getAdminProducts(accessToken, q, 0, 8);
+        setSuggestions(page.items.map((p) => ({ id: p.id, name: p.name })));
+      } catch {
+        setSuggestions([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query, accessToken]);
+
+  function add(product: SelectedProduct) {
+    if (!selected.some((p) => p.id === product.id)) onChange([...selected, product]);
+    setQuery("");
+    setSuggestions([]);
+  }
+
+  function remove(id: number) {
+    onChange(selected.filter((p) => p.id !== id));
+  }
+
+  const visible = suggestions.filter((s) => !selected.some((p) => p.id === s.id));
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <label className="mb-1.5 block text-sm font-medium text-navy-800">
+        Sản phẩm áp dụng — gõ tên để tìm, bỏ trống là không giới hạn theo sản phẩm
+      </label>
+      <input
+        type="text"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        placeholder="VD: nước xả, coca, hạt nêm..."
+        className="w-full rounded-lg border border-navy-200 px-3 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 focus:border-navy-400 focus:outline-none focus:ring-2 focus:ring-navy-100"
+      />
+
+      {open && query.trim().length >= 2 && (
+        <div className="absolute z-20 mt-1 max-h-56 w-full overflow-y-auto rounded-lg border border-navy-200 bg-white py-1 shadow-lg">
+          {searching && <p className="px-3 py-2 text-sm text-navy-500">Đang tìm...</p>}
+          {!searching && visible.length === 0 && (
+            <p className="px-3 py-2 text-sm text-navy-500">Không tìm thấy sản phẩm phù hợp</p>
+          )}
+          {!searching &&
+            visible.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => add(s)}
+                className="block w-full px-3 py-2 text-left text-sm text-navy-800 hover:bg-navy-50"
+              >
+                {s.name}
+              </button>
+            ))}
+        </div>
+      )}
+
+      {selected.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {selected.map((p) => (
+            <span
+              key={p.id}
+              className="inline-flex items-center gap-1 rounded-full bg-navy-50 px-2.5 py-1 text-xs font-medium text-navy-800"
+            >
+              {p.name}
+              <button
+                type="button"
+                aria-label={`Bỏ chọn ${p.name}`}
+                onClick={() => remove(p.id)}
+                className="text-navy-400 hover:text-red-600"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** Dropdown đa chọn danh mục: bấm mở danh sách, tick từng danh mục theo TÊN. */
@@ -139,11 +267,20 @@ function toIso(local: string): string | null {
   return local ? new Date(local).toISOString() : null;
 }
 
-export default function CouponForm({ coupon, categories }: { coupon?: Coupon; categories: Category[] }) {
+export default function CouponForm({
+  coupon,
+  categories,
+  initialProducts = [],
+}: {
+  coupon?: Coupon;
+  categories: Category[];
+  initialProducts?: SelectedProduct[];
+}) {
   const router = useRouter();
   const { data: session } = useSession();
   const [formError, setFormError] = useState<string | null>(null);
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<number[]>(coupon?.categoryIds ?? []);
+  const [selectedProducts, setSelectedProducts] = useState<SelectedProduct[]>(initialProducts);
 
   const {
     control,
@@ -161,7 +298,6 @@ export default function CouponForm({ coupon, categories }: { coupon?: Coupon; ca
       usageLimit: coupon?.usageLimit != null ? String(coupon.usageLimit) : "",
       perCustomerLimit: coupon?.perCustomerLimit != null ? String(coupon.perCustomerLimit) : "",
       firstOrderOnly: coupon?.firstOrderOnly ?? false,
-      productIds: coupon?.productIds.join(", ") ?? "",
       startsAt: toLocalInput(coupon?.startsAt ?? null),
       expiresAt: toLocalInput(coupon?.expiresAt ?? null),
       isActive: coupon?.isActive ?? true,
@@ -192,7 +328,7 @@ export default function CouponForm({ coupon, categories }: { coupon?: Coupon; ca
       perCustomerLimit: values.perCustomerLimit ? Number(values.perCustomerLimit) : null,
       firstOrderOnly: values.firstOrderOnly,
       categoryIds: selectedCategoryIds,
-      productIds: values.productIds.split(",").map(Number).filter(Number.isInteger),
+      productIds: selectedProducts.map((p) => p.id),
       startsAt: toIso(values.startsAt),
       expiresAt: toIso(values.expiresAt),
       isActive: values.isActive,
@@ -321,8 +457,11 @@ export default function CouponForm({ coupon, categories }: { coupon?: Coupon; ca
             selected={selectedCategoryIds}
             onChange={setSelectedCategoryIds}
           />
-          <FormField label="ID sản phẩm áp dụng — phân cách bằng dấu phẩy" placeholder="VD: 12, 15"
-            error={errors.productIds?.message} {...register("productIds")} />
+          <ProductSearchSelect
+            accessToken={session?.accessToken}
+            selected={selectedProducts}
+            onChange={setSelectedProducts}
+          />
           {coupon && (
             <p className="text-xs text-navy-500">
               Đã dùng: <span className="font-semibold text-navy-800">{coupon.usedCount}</span> lượt
